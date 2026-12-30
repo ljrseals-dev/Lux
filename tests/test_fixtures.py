@@ -49,6 +49,19 @@ class FixtureTests(unittest.TestCase):
                 "verification_status": "INDEPENDENTLY_VERIFIED",
             })
 
+    def test_signed_duv_is_supported(self):
+        record = fixtures.from_dict({
+            "manufacturer": "X", "model": "Y", "duv": -0.012,
+        })
+        self.assertEqual(record.duv, -0.012)
+
+    def test_rejects_nonfinite_provenance_metadata(self):
+        with self.assertRaisesRegex(ValueError, "finite JSON-compatible"):
+            fixtures.from_dict({
+                "manufacturer": "X", "model": "Y",
+                "source_provenance": {"uncertainty": float("nan")},
+            })
+
     def test_rejects_invalid_numeric_and_spectral_fields(self):
         invalid = [
             {"manufacturer": "X", "model": "Y", "cct_kelvin": 500},
