@@ -1,6 +1,6 @@
 import unittest
 
-from lux import analysis, color, fixtures, lighting, recommendations
+from lux import analysis, color, fixtures, gel, lighting, recommendations
 
 
 class LightingIntegrationTests(unittest.TestCase):
@@ -71,6 +71,24 @@ class LightingIntegrationTests(unittest.TestCase):
         self.assertTrue(target_recs)
         self.assertEqual(target_recs[0]["basis"], "HEURISTIC")
         self.assertIn("calculated_mired_shift", target_recs[0]["evidence"])
+
+    def test_integrated_measured_gel_report(self):
+        profile = gel.create_profile(
+            [(380, 0.7), (780, 0.7)],
+            name="synthetic gel",
+            provenance="synthetic integration test",
+            synthetic=True,
+        )
+        result = lighting.compare_pair(
+            self.key, self.fill, target_cct_kelvin=5600,
+            key_gel_profiles=[profile],
+        )
+        self.assertIn("key", result["gel_corrections"])
+        self.assertEqual(
+            result["gel_corrections"]["key"]["profiles"][0]["data_status"],
+            "SYNTHETIC",
+        )
+        self.assertIn("fixture_analysis", result)
 
     def test_target_cct_validation(self):
         with self.assertRaises(ValueError):
