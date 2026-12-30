@@ -279,8 +279,10 @@ def cct_duv(spec):
 def match_score(spec, cct):
     """Return a proprietary 8-band SPD-shape similarity score (0-100).
 
-    This is not CRI, TLCI, TM-30, or any standardized color-rendering index.
-    The peak normalization is computed only over the scored 400-700 nm band.
+    Each band is integrated over the scored 400-700 nm region using the
+    piecewise-linear SPD between source samples. The eight band areas are
+    normalized by their total. This is not CRI, TLCI, TM-30, or a standardized
+    color-rendering index.
     """
     spec = validate.spectrum(spec)
     validate.kelvin(cct, "CCT")
@@ -288,20 +290,31 @@ def match_score(spec, cct):
     def bands(samples):
         if samples[0][0] > 400.0 or samples[-1][0] < 700.0:
             raise ValueError("match score needs coverage of 400-700 nm")
-        visible = [power for wavelength, power in samples
-                   if 400.0 <= wavelength <= 700.0]
-        peak = max(visible)
-        if peak <= 0.0:
-            raise ValueError("no energy between 400 and 700 nm")
         result = [0.0] * 8
-        for wavelength, power, width in _fine(samples):
-            if 400.0 <= wavelength < 700.0:
-                band = min(7, int((wavelength - 400.0) // 37.5))
-                result[band] += (power / peak) * width
+        for (left_w, left_p), (right_w, right_p) in zip(samples, samples[1:]):
+            lo = max(left_w, 400.0)
+            hi = min(right_w, 700.0)
+            if hi <= lo:
+                continue
+            gap = right_w - left_w
+            cursor = lo
+            while cursor < hi:
+                band = min(7, int((cursor - 400.0) / 37.5))
+                boundary = 400.0 + (band + 1) * 37.5
+                stop = min(hi, boundary)
+                left_fraction = (cursor - left_w) / gap
+                right_fraction = (stop - left_w) / gap
+                power_left = left_p + (right_p - left_p) * left_fraction
+                power_right = left_p + (right_p - left_p) * right_fraction
+                result[band] += (power_left + power_right) * (stop - cursor) / 2.0
+                cursor = stop
         total = sum(result)
         if total <= 0.0 or not math.isfinite(total):
             raise ValueError("spectral match normalization failed")
         return [value / total for value in result]
 
-    deviation = sum(abs(a - b) for a, b in zip(bands(spec), bands(planck(cct)))) / 8.0
+    deviation = sum(
+        abs(left - right)
+        for left, right in zip(bands(spec), bands(planck(cct)))
+    ) / 8.0
     return max(0.0, 100.0 * (1.0 - 2.5 * deviation))
