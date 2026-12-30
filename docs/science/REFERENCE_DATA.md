@@ -61,6 +61,16 @@ It validates row width, numeric values, finiteness, nonnegative CMF values, posi
 
 If the file's local SHA-256 exactly matches the CIE publisher-declared checksum, the report identifies the official dataset metadata and license. Otherwise it labels the input as unverified user-supplied data. The comparison evaluates the analytic approximation at each reference wavelength; it does not interpolate the reference ordinates.
 
+For an explicit, checksum-verified acquisition into a user-selected directory, run:
+
+```sh
+python -m tools.fetch_cie_reference \\
+  --output data/reference/CIE_xyz_1931_2deg.csv \\
+  --accept-license CC-BY-SA-4.0
+```
+
+The command performs network access only when invoked, requires explicit license acknowledgement, verifies both publisher-declared hashes and the 471-row 360–830 nm / 1 nm structure, and writes the CSV plus publisher metadata sidecar. It does not run during package import, installation or tests. Do not commit or redistribute the dataset without preserving its separate CC BY-SA 4.0 attribution and ShareAlike terms.
+
 A successful parse/comparison is not a claim that the analytic approximation is identical to the CIE standard table. Lux must continue to identify the Wyman–Sloan–Shirley implementation as an approximation.
 
 ## Published secondary-reference checks
