@@ -13,7 +13,7 @@
 
 - Branch: `lux/m3-complete-colorimetry-engineering`.
 - Base SHA: `0c93833e94fe37dd195b9059bc32b83df23ad097`.
-- Latest known implementation commit when this evidence was written: `123bfde0c5a514435136e8cd8b7b159677fe87f6`.
+- Latest implementation commit before this evidence refresh: `a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7`.
 - PR: not yet created at time of this evidence update.
 - Implemented: revised CIE 1960 signed perpendicular Duv using a finite-difference Planckian-locus tangent; visible-band-only peak normalization in the proprietary match score; weak-spectrum lifting while preserving M2 rejection of extreme absolute values; improved Planck constant and numeric guards; strict reference CSV validation; CSV comparison metadata and SHA-256 reporting; additional regression tests; science, API, user and limitations documentation.
 - Existing public function signatures are intended to remain unchanged.
@@ -29,7 +29,7 @@
 - The run executed 47 tests in the inspected Python 3.12 job; 46 passed and one existing M2 regression failed.
 - Failure: `test_contracts.Contracts.test_bad_spectra_never_green[huge]`. The first M3 scaling implementation normalized an extreme finite input and changed the expected M2 fail-closed result from RED/invalid to GREEN/valid.
 - Corrective change: the latest known branch commit restores weak-only scaling and deliberately retains very large absolute inputs so M2 overflow rejection remains in force.
-- Corrective change verification: **NOT RUN** at time of writing. The fix must be re-executed by CI before acceptance.
+- Corrective change verification: **VERIFIED SUCCESS** in CI run #31 / `52737585142` on Python 3.8, 3.12 and 3.13. Each matrix job completed package installation and `python -m unittest discover -s tests -v`; the inspected Python 3.8 and 3.12 logs each report 47 tests passed.
 
 ## Scientific provenance
 
@@ -42,14 +42,14 @@
 
 ## Not yet verified
 
-- Corrective M3 CI run after the weak-only scaling fix: **NOT RUN**.
+- Corrective M3 CI run after the weak-only scaling fix: **VERIFIED SUCCESS**, run #31 / `52737585142`, all three Python matrix jobs; 47 tests passed per inspected job.
 - Performance comparison against M2, including import time, CMF evaluation, XYZ integration, CCT/Duv and repeated analysis: **NOT RUN**.
 - Memory benchmark: **NOT RUN**.
 - Independent falsification by a reviewer who did not implement the changes: **NOT RUN**.
-- Python 3.8/3.12/3.13 M3 acceptance: **FAILED** on run #21; corrective rerun pending.
+- Python 3.8/3.12/3.13 M3 test execution: **VERIFIED SUCCESS** on run #31 after the fix. This verifies the current tested slice, not completion of all M3 scope.
 - External authoritative CIE reference comparison: **BLOCKED** pending a traceable, permitted CSV.
 - Full fixture spectral-transmission, measured gel filtering, camera compatibility and expanded lighting-intelligence scope: **INSUFFICIENT EVIDENCE**; existing project functions remain heuristic and limited as documented.
 
 ## Acceptance state
 
-**IMPLEMENTED — NOT VERIFIED** for the M3 changes described above. The prior M3 CI attempt is **FAILED** and its regression fix is pending a new CI execution. Do not merge. Human acceptance, independent scientific review, complete performance evidence and reference-data provenance remain required.
+**IMPLEMENTED — VERIFIED** for the M3 colorimetry/CSV slice described above by CI run #31. The earlier M3 attempt #21 was **FAILED** due to an identified M2 regression; the corrected implementation now passes the existing matrix. This is not full M3 completion. Do not merge. Human acceptance, independent scientific review, performance evidence, authoritative reference-data comparison and the remaining lighting-intelligence scope remain required.
