@@ -136,3 +136,24 @@ python -m lux camera temporal_samples.csv --sample-rate 5000 --frame-rate 24 --s
 ```
 
 Declare the highest modulation frequency of interest. Without it, aliasing adequacy remains UNKNOWN. Camera output is a timing estimate, not a guarantee of compatibility or rolling-shutter performance.
+
+
+## Generate an integrated key/fill lighting report
+
+```sh
+python -m lux lighting key.json fill.json --target-cct 5600
+```
+
+Optional measured gels can be attached to either fixture:
+
+```sh
+python -m lux lighting key.json fill.json --key-gel key-gel.csv --fill-gel fill-gel.csv --target-cct 5600
+```
+
+To include camera timing, provide temporal samples and the acquisition configuration:
+
+```sh
+python -m lux lighting key.json fill.json --camera-samples temporal_samples.csv --sample-rate 5000 --frame-rate 24 --shutter-angle 180 --max-frequency 200
+```
+
+Recommendations identify their evidence basis as MEASURED, CALCULATED, HEURISTIC or UNKNOWN. Imported fixture data remains UNVERIFIED. Confidence is conservative and is not a calibrated probability. Unknown measurements are reported rather than filled in.
