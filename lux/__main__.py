@@ -3,7 +3,7 @@ import json
 import sys
 
 from . import (
-    __version__, camera, color, data, engine, flicker, fixtures, gel,
+    __version__, camera, color, data, engine, flicker, fixtures, gel, lighting,
 )
 
 
@@ -75,6 +75,20 @@ def main(argv=None):
     item.add_argument("--max-frequency", type=float)
     item.add_argument("--sensor-readout", type=float)
 
+    item = sub.add_parser("lighting", help="generate an integrated key/fill lighting report")
+    item.add_argument("key_fixture")
+    item.add_argument("fill_fixture")
+    item.add_argument("--target-cct", type=float)
+    item.add_argument("--key-gel", action="append", default=[])
+    item.add_argument("--fill-gel", action="append", default=[])
+    item.add_argument("--camera-samples")
+    item.add_argument("--sample-rate", type=float)
+    item.add_argument("--frame-rate", type=float)
+    item.add_argument("--shutter-angle", type=float)
+    item.add_argument("--shutter-time", type=float)
+    item.add_argument("--max-frequency", type=float)
+    item.add_argument("--sensor-readout", type=float)
+
     sub.add_parser("demo")
     args = parser.parse_args(argv)
 
@@ -122,6 +136,35 @@ def main(argv=None):
                 shutter_time_s=args.shutter_time,
                 max_expected_frequency_hz=args.max_frequency,
                 sensor_readout_time_s=args.sensor_readout,
+            )
+
+        elif args.cmd == "lighting":
+            camera_result = None
+            if args.camera_samples:
+                if args.sample_rate is None or args.frame_rate is None:
+                    raise ValueError("camera samples require --sample-rate and --frame-rate")
+                if (args.shutter_angle is None) == (args.shutter_time is None):
+                    raise ValueError("camera samples require exactly one shutter option")
+                samples = [row[0] for row in data.load(args.camera_samples, 1)]
+                camera_result = camera.assess(
+                    samples, args.sample_rate, args.frame_rate,
+                    shutter_angle_deg=args.shutter_angle,
+                    shutter_time_s=args.shutter_time,
+                    max_expected_frequency_hz=args.max_frequency,
+                    sensor_readout_time_s=args.sensor_readout,
+                )
+            elif any(value is not None for value in (
+                args.sample_rate, args.frame_rate, args.shutter_angle,
+                args.shutter_time, args.max_frequency, args.sensor_readout,
+            )):
+                raise ValueError("camera timing options require --camera-samples")
+            result = lighting.compare_pair(
+                fixtures.load_json(args.key_fixture),
+                fixtures.load_json(args.fill_fixture),
+                target_cct_kelvin=args.target_cct,
+                camera_assessment=camera_result,
+                key_gel_profiles=[gel.load_csv(path) for path in args.key_gel],
+                fill_gel_profiles=[gel.load_csv(path) for path in args.fill_gel],
             )
 
         elif args.cmd == "mix":
