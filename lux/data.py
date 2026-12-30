@@ -1,7 +1,9 @@
 """Untrusted-input loading (CSV/JSON), fixture profiles, mixing."""
 import csv, json, math, os
+from . import validate
 
 MAX_BYTES = 2_000_000
+MAX_ROWS = 100_000
 
 def _read(path):
     with open(path, "rb") as f:
@@ -26,6 +28,10 @@ def load(path, columns):
                 float(rows[0][0])
             except ValueError:
                 rows = rows[1:]          # exactly one header row
+    if len(rows) > MAX_ROWS:
+        raise ValueError(f"{path}: more than {MAX_ROWS} data rows")
+    if isinstance(columns, bool) or not isinstance(columns, int) or columns < 1:
+        raise ValueError("columns must be a positive integer")
     out = []
     for n, r in enumerate(rows, 1):
         try:
@@ -45,12 +51,13 @@ def mix(spectra, weights):
     """Weighted sum of measured spectra on an identical wavelength grid (no resampling)."""
     if len(spectra) != len(weights) or not spectra:
         raise ValueError("one weight per spectrum")
-    if any(not math.isfinite(w) or w < 0 for w in weights):
-        raise ValueError("weights must be finite and non-negative")
+    for w in weights:
+        validate.number(w, "mix weight")
+    spectra = [validate.spectrum(s) for s in spectra]
     grid = [l for l, _ in spectra[0]]
     if any([l for l, _ in s] != grid for s in spectra):
         raise ValueError("spectra must share the same wavelengths")
-    return [(l, sum(w*s[i][1] for s, w in zip(spectra, weights))) for i, l in enumerate(grid)]
+    return validate.spectrum([(l, sum(w*s[i][1] for s, w in zip(spectra, weights))) for i, l in enumerate(grid)])
 
 FIXTURE_KEYS = {"manufacturer", "model", "type", "source", "last_verified"}
 
