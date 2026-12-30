@@ -28,3 +28,6 @@ Benchmark outputs are environment-specific. A speedup ratio is not a universal p
 ## Optimization follow-up
 
 The first M2/M3 benchmark run exposed a substantial CCT/Duv regression caused by repeatedly recomputing the same wavelength-grid CMF integration weights. The implementation now caches the exact linear midpoint-integration weights by wavelength grid. This preserves the existing midpoint method while reducing repeated integration work. A new benchmark run is required to measure the change; do not infer an improvement from the implementation alone.
+
+
+The harness also reports repeated-spectrum and unique-spectrum CCT/Duv and full-analysis timings separately. Repeated-spectrum timing benefits from bounded caches; unique-spectrum timing estimates first-use work for distinct inputs and must be reviewed alongside the warm-cache values.
