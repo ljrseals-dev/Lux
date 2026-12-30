@@ -48,3 +48,12 @@ python -m lux camera samples.csv --sample-rate 5000 --frame-rate 24 --shutter-an
 ```
 
 Sampling adequacy is UNKNOWN unless the maximum modulation frequency of interest is declared. Camera results are estimates, not compatibility certification. See `docs/API.md`, `docs/USER_GUIDE.md` and `docs/LIMITATIONS.md`.
+
+
+## Integrated key/fill report
+
+```sh
+python -m lux lighting key.json fill.json --target-cct 5600
+```
+
+Optional measured gel profiles and camera temporal measurements can be supplied to the same command. Every generated recommendation carries an evidence basis and limitations. See the extended API and user guide.
