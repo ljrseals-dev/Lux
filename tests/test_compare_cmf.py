@@ -36,8 +36,8 @@ class CompareCmfCsvTests(unittest.TestCase):
 
     def test_official_cie_header_is_accepted_and_not_misidentified(self):
         reference = self.read_text(
-            "lambda,x_bar,y_bar,z_bar\\n"
-            "400,{:.17g},{:.17g},{:.17g}\\n".format(*color.cmf(400))
+            "lambda,x_bar,y_bar,z_bar\n"
+            "400,{:.17g},{:.17g},{:.17g}\n".format(*color.cmf(400))
         )
         self.assertEqual(reference["header_kind"], "cie_2019")
         result = compare(reference)
