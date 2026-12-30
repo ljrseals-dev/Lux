@@ -152,13 +152,46 @@ def uv(spec):
     return 4.0 * X / denominator, 6.0 * Y / denominator
 
 
+# Planckian locus samples always use the same 5 nm grid. These cached
+# integration weights are exactly equivalent to xyz()'s 1 nm midpoint rule.
+_PLANCK_WAVELENGTHS = tuple(range(380, 781, 5))
+_PLANCK_WEIGHTS = _integration_weights(_PLANCK_WAVELENGTHS)
+
+
+@lru_cache(maxsize=4096)
+def _planck_uv(temperature):
+    """Fast Planckian UCS evaluation using the exact cached XYZ weights."""
+    validate.number(temperature, "blackbody temperature", True)
+    xyz_values = [0.0, 0.0, 0.0]
+    for index, wavelength_nm in enumerate(_PLANCK_WAVELENGTHS):
+        wavelength_m = wavelength_nm * 1e-9
+        exponent = _C2_M_K / (wavelength_m * temperature)
+        if exponent > 700.0:
+            power = 0.0
+        else:
+            denominator = wavelength_m ** 5 * math.expm1(exponent)
+            if denominator == 0.0:
+                raise ValueError("blackbody temperature is outside numeric range")
+            power = 1.0 / denominator
+        if not math.isfinite(power):
+            raise ValueError("blackbody calculation overflowed")
+        for channel in range(3):
+            xyz_values[channel] += power * _PLANCK_WEIGHTS[index][channel]
+    X, Y, Z = xyz_values
+    denominator = X + 15.0 * Y + 3.0 * Z
+    if denominator <= 0.0 or not math.isfinite(denominator):
+        raise ValueError("blackbody spectrum has no visible energy")
+    return 4.0 * X / denominator, 6.0 * Y / denominator
+
+
 # Grid extends beyond the supported range so exact 1000 K and 20000 K
 # endpoints can be refined without making the supported range a search edge.
 _GRID = [_LOCUS_MIN_K * (_LOCUS_MAX_K / _LOCUS_MIN_K) ** (i / 300.0)
          for i in range(301)]
-_LOCUS = [uv(planck(temperature)) for temperature in _GRID]
+_LOCUS = [_planck_uv(temperature) for temperature in _GRID]
 
 
+@lru_cache(maxsize=4096)
 def _nearest(point):
     """Coarse locus search followed by golden-section refinement in log(T)."""
     index = min(range(len(_GRID)),
@@ -168,9 +201,9 @@ def _nearest(point):
     golden = (math.sqrt(5.0) - 1.0) / 2.0
 
     def distance(log_temperature):
-        return math.dist(point, uv(planck(math.exp(log_temperature))))
+        return math.dist(point, _planck_uv(math.exp(log_temperature)))
 
-    for _ in range(32):
+    for _ in range(16):
         left = hi - golden * (hi - lo)
         right = lo + golden * (hi - lo)
         if distance(left) < distance(right):
@@ -187,7 +220,7 @@ def _signed_duv(point, temperature):
     established from the locus tangent in the direction of increasing
     temperature, not from the sign of the v-coordinate residual alone.
     """
-    locus_point = uv(planck(temperature))
+    locus_point = _planck_uv(temperature)
     delta_u = point[0] - locus_point[0]
     delta_v = point[1] - locus_point[1]
     step = 1e-4
@@ -195,8 +228,8 @@ def _signed_duv(point, temperature):
     upper = min(_LOCUS_MAX_K, temperature * math.exp(step))
     if upper <= lower:
         raise ValueError("cannot determine Planckian-locus tangent")
-    lower_uv = uv(planck(lower))
-    upper_uv = uv(planck(upper))
+    lower_uv = _planck_uv(lower)
+    upper_uv = _planck_uv(upper)
     span = math.log(upper) - math.log(lower)
     tangent_u = (upper_uv[0] - lower_uv[0]) / span
     tangent_v = (upper_uv[1] - lower_uv[1]) / span
