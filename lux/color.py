@@ -1,5 +1,6 @@
 """Spectrum -> colorimetry. Spectra are lists of (nm, power)."""
 import math
+from . import validate
 
 def _g(x, mu, a, b):
     return math.exp(-0.5 * ((x - mu) / (a if x < mu else b)) ** 2)
@@ -11,13 +12,17 @@ def cmf(l):
             1.217*_g(l,437.0,11.8,36.0) + .681*_g(l,459.0,26.0,13.8))
 
 def planck(T):
+    validate.number(T, "blackbody temperature", True)
     return [(l, 1 / ((l*1e-9)**5 * math.expm1(1.4388e-2 / (l*1e-9*T)))) for l in range(380, 781, 5)]
 
 def xyz(spec):
+    spec = validate.spectrum(spec)
     out = [0.0, 0.0, 0.0]
     for (l0, p0), (l1, p1) in zip(spec, spec[1:]):
         for i, c in enumerate(cmf((l0+l1)/2)):
             out[i] += c * (p0+p1)/2 * (l1-l0)
+    if not all(map(math.isfinite, out)):
+        raise ValueError("spectral values too large: integration overflowed")
     return out
 
 def uv(spec):
@@ -50,6 +55,8 @@ def cct_duv(spec):
 
 def match_score(spec, cct):
     """8-band similarity to a blackbody, 0-100. NOT CRI or TLCI."""
+    spec = validate.spectrum(spec)
+    validate.kelvin(cct, "CCT")
     def bands(s):
         b = [0.0]*8
         for l, p in s:
