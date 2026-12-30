@@ -60,6 +60,18 @@ class LightingIntegrationTests(unittest.TestCase):
         self.assertIn("recommendations", result)
         self.assertEqual(result["key"]["model"], "Key")
 
+    def test_target_cct_generates_mired_guidance(self):
+        result = recommendations.generate(
+            fixtures.compare(self.key, self.fill), target_cct_kelvin=5600
+        )
+        target_recs = [
+            item for item in result["recommendations"]
+            if "mired" in item["recommendation"]
+        ]
+        self.assertTrue(target_recs)
+        self.assertEqual(target_recs[0]["basis"], "HEURISTIC")
+        self.assertIn("calculated_mired_shift", target_recs[0]["evidence"])
+
     def test_target_cct_validation(self):
         with self.assertRaises(ValueError):
             recommendations.generate({}, target_cct_kelvin=500)
