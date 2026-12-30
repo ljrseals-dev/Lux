@@ -62,6 +62,9 @@ class Contracts(unittest.TestCase):
                      [(400, 1), (400, 2)], [(0, 1), (500, 1)]):
             with self.assertRaises(ValueError):
                 validate.spectrum(spec)
+        from itertools import count
+        with self.assertRaises(ValueError):
+            validate.spectrum(((w, 1) for w in count(1)))
 
     def test_flicker_metadata_types_and_large_finite_values(self):
         for rate, shutter in (("1000", None), (True, None), (1000, "0.02"),
