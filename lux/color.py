@@ -297,6 +297,8 @@ def match_score(spec, cct):
             if hi <= lo:
                 continue
             gap = right_w - left_w
+            if gap > 2000.0:
+                raise ValueError("wavelength gap too large")
             cursor = lo
             while cursor < hi:
                 band = min(7, int((cursor - 400.0) / 37.5))
