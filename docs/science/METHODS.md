@@ -71,3 +71,10 @@ Fixture JSON records preserve measurement conditions, source provenance, uncerta
 The waveform analyzer reports record duration, frequency resolution and Nyquist frequency. Sampling adequacy is UNKNOWN without a declared upper modulation-frequency bound. For a declared band, the current conservative check requires the bound to be below Nyquist, sample rate at least five times that bound, and enough record duration for the requested number of cycles. These are acquisition adequacy checks, not proof that no out-of-band signal exists.
 
 Camera assessment converts shutter angle and frame rate to exposure time, or accepts a direct shutter time. It calculates modulation cycles per exposure/frame from the measured dominant DFT component. Sensor readout timing is not inferred. A supplied readout duration permits a timing product only; rolling-shutter behavior remains camera/sensor dependent.
+
+
+## Integrated recommendations (implemented)
+
+The fixture analysis layer distinguishes raw fixture fields from calculated spectral results. A raw field is assigned a MEASURED/CALCULATED/HEURISTIC/UNKNOWN basis only when its provenance explicitly declares that basis; otherwise it remains UNKNOWN. Derived comparisons are calculations. Advice based on thresholds is HEURISTIC and includes its threshold, evidence, confidence and limitations. Fixture records remain UNVERIFIED unless a future auditable verification mechanism is introduced.
+
+The key/fill lighting API combines fixture comparison, optional measured gel correction reports, optional camera timing estimates and conservative recommendations. Missing data remains listed as unknown. A camera estimate never becomes a compatibility guarantee.
