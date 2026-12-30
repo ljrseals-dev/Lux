@@ -1,85 +1,198 @@
-import argparse, json, sys
-from . import __version__, color, data, engine, flicker
+import argparse
+import json
+import sys
 
-def measure(path, a, lux=None, samples=None):
-    spec = data.load(path, 2)
-    return engine.analyze(spec, lux, samples, a.target_k, a.target_lux), spec
+from . import (
+    __version__, camera, color, data, engine, flicker, fixtures, gel,
+)
+
+
+def measure(path, args, illuminance=None, samples=None):
+    spectrum = data.load(path, 2)
+    return engine.analyze(
+        spectrum, illuminance, samples, args.target_k, args.target_lux
+    ), spectrum
+
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="lux", description="Lux filmmaking toolkit")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    def cmd(name, *files):
-        p = sub.add_parser(name)
-        for f in files:
-            p.add_argument(f)
-        p.add_argument("--target-k", type=float, default=5600)
-        p.add_argument("--target-lux", type=float, default=800)
-        return p
+    parser = argparse.ArgumentParser(
+        prog="lux", description="Lux offline cinematography lighting toolkit"
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    def command(name, *files):
+        item = sub.add_parser(name)
+        for filename in files:
+            item.add_argument(filename)
+        item.add_argument("--target-k", type=float, default=5600)
+        item.add_argument("--target-lux", type=float, default=800)
+        return item
+
     for name in ("analyze", "report"):
-        p = cmd(name, "spectrum")
-        p.add_argument("--lux", type=float)
-        p.add_argument("--flicker")
+        item = command(name, "spectrum")
+        item.add_argument("--lux", type=float)
+        item.add_argument("--flicker")
         if name == "report":
-            p.add_argument("--project", required=True)
-            p.add_argument("--id", required=True)
-            p.add_argument("--fixture")
-            p.add_argument("--conditions", default="not recorded")
-    cmd("cct", "spectrum"); cmd("validate", "spectrum"); cmd("compare", "key", "fill")
-    p = sub.add_parser("mix")
-    p.add_argument("parts", nargs="+", help="file.csv=weight")
-    p = sub.add_parser("flicker")
-    p.add_argument("samples"); p.add_argument("--rate", type=float); p.add_argument("--shutter", type=float)
+            item.add_argument("--project", required=True)
+            item.add_argument("--id", required=True)
+            item.add_argument("--fixture")
+            item.add_argument("--conditions", default="not recorded")
+
+    command("cct", "spectrum")
+    command("validate", "spectrum")
+    command("compare", "key", "fill")
+
+    item = sub.add_parser("mix")
+    item.add_argument("parts", nargs="+", help="file.csv=weight")
+
+    item = sub.add_parser("flicker")
+    item.add_argument("samples")
+    item.add_argument("--rate", type=float)
+    item.add_argument("--shutter", type=float)
+    item.add_argument("--max-frequency", type=float)
+
     for name in ("gel", "gels"):
-        p = sub.add_parser(name)
-        p.add_argument("values", type=float, nargs="*")
-        p.add_argument("--source", type=float); p.add_argument("--target", type=float)
+        item = sub.add_parser(name)
+        item.add_argument("values", type=float, nargs="*")
+        item.add_argument("--source", type=float)
+        item.add_argument("--target", type=float)
+
+    item = sub.add_parser("gel-apply", help="apply measured gel transmission CSV profiles")
+    item.add_argument("spectrum")
+    item.add_argument("profiles", nargs="+")
+
+    item = sub.add_parser("fixture-compare", help="compare two fixture JSON records")
+    item.add_argument("left")
+    item.add_argument("right")
+
+    item = sub.add_parser("camera", help="assess measured flicker against camera timing")
+    item.add_argument("samples")
+    item.add_argument("--sample-rate", type=float, required=True)
+    item.add_argument("--frame-rate", type=float, required=True)
+    shutter = item.add_mutually_exclusive_group(required=True)
+    shutter.add_argument("--shutter-angle", type=float)
+    shutter.add_argument("--shutter-time", type=float)
+    item.add_argument("--max-frequency", type=float)
+    item.add_argument("--sensor-readout", type=float)
+
     sub.add_parser("demo")
-    a = ap.parse_args(argv)
+    args = parser.parse_args(argv)
+
     try:
-        if a.cmd in ("gel", "gels"):
-            v = a.values or [a.source, a.target]
-            if len(v) != 2 or None in v:
+        if args.cmd in ("gel", "gels"):
+            values = args.values or [args.source, args.target]
+            if len(values) != 2 or None in values:
                 raise ValueError("give source and target Kelvin")
-            shift, name = engine.gel(*v)
-            print(f"{name}  ({shift:+.0f} mired)")
+            shift, label = engine.gel(*values)
+            print("{}  ({:+.0f} mired)".format(label, shift))
             return 0
-        if a.cmd == "demo":
-            r = engine.analyze(color.planck(3200), lux=350)
-        elif a.cmd == "flicker":
-            r = flicker.metrics([x[0] for x in data.load(a.samples, 1)], a.rate, a.shutter)
-        elif a.cmd == "mix":
-            pairs = [x.rsplit("=", 1) for x in a.parts]
-            if any(len(x) != 2 for x in pairs):
+
+        if args.cmd == "demo":
+            result = engine.analyze(color.planck(3200), illuminance=350)
+
+        elif args.cmd == "flicker":
+            samples = [row[0] for row in data.load(args.samples, 1)]
+            if args.rate is None:
+                result = flicker.metrics(samples, shutter_s=args.shutter)
+            else:
+                result = flicker.analyze_waveform(
+                    samples, args.rate,
+                    max_expected_frequency_hz=args.max_frequency,
+                    shutter_s=args.shutter,
+                )
+
+        elif args.cmd == "gel-apply":
+            spectrum = data.load(args.spectrum, 2)
+            profiles = [gel.load_csv(path) for path in args.profiles]
+            result = gel.correction_report(spectrum, profiles)
+
+        elif args.cmd == "fixture-compare":
+            result = fixtures.compare(
+                fixtures.load_json(args.left),
+                fixtures.load_json(args.right),
+            )
+
+        elif args.cmd == "camera":
+            samples = [row[0] for row in data.load(args.samples, 1)]
+            result = camera.assess(
+                samples,
+                args.sample_rate,
+                args.frame_rate,
+                shutter_angle_deg=args.shutter_angle,
+                shutter_time_s=args.shutter_time,
+                max_expected_frequency_hz=args.max_frequency,
+                sensor_readout_time_s=args.sensor_readout,
+            )
+
+        elif args.cmd == "mix":
+            pairs = [part.rsplit("=", 1) for part in args.parts]
+            if any(len(pair) != 2 for pair in pairs):
                 raise ValueError("use file.csv=weight")
-            spec = data.mix([sorted(data.load(f, 2)) for f, _ in pairs], [float(w) for _, w in pairs])
-            r = engine.analyze(spec)
-        elif a.cmd == "compare":
-            k, f = measure(a.key, a)[0], measure(a.fill, a)[0]
-            r = {"key": k, "fill": f}
-            if k.get("cct") and f.get("cct"):
-                r["difference"] = {"mired": round(1e6/f["cct"] - 1e6/k["cct"], 1),
-                                   "duv": round(f["duv"] - k["duv"], 4)}
-        elif a.cmd in ("cct", "validate"):
-            res, spec = measure(a.spectrum, a)
-            if "bad_spectrum" in res["flags"]:
-                raise ValueError(res["advice"][0][0])
-            r = ({"valid": True, "points": len(spec)} if a.cmd == "validate" else
-                 {"cct": res["cct"], "duv": res["duv"], **color.chromaticity(sorted(spec))})
+            spectrum = data.mix(
+                [sorted(data.load(path, 2)) for path, _ in pairs],
+                [float(weight) for _, weight in pairs],
+            )
+            result = engine.analyze(spectrum)
+
+        elif args.cmd == "compare":
+            key_result, _ = measure(args.key, args)
+            fill_result, _ = measure(args.fill, args)
+            result = {"key": key_result, "fill": fill_result}
+            if key_result.get("cct") and fill_result.get("cct"):
+                result["difference"] = {
+                    "mired": round(
+                        1e6 / fill_result["cct"] - 1e6 / key_result["cct"], 1
+                    ),
+                    "duv": round(fill_result["duv"] - key_result["duv"], 4),
+                }
+
+        elif args.cmd in ("cct", "validate"):
+            analysis, spectrum = measure(args.spectrum, args)
+            if "bad_spectrum" in analysis["flags"]:
+                raise ValueError(analysis["advice"][0][0])
+            if args.cmd == "validate":
+                result = {"valid": True, "points": len(spectrum)}
+            else:
+                result = {
+                    "cct": analysis["cct"],
+                    "duv": analysis["duv"],
+                    **color.chromaticity(sorted(spectrum)),
+                }
+
         else:
-            samples = [x[0] for x in data.load(a.flicker, 1)] if a.flicker else None
-            r, _ = measure(a.spectrum, a, a.lux, samples)
-            if a.cmd == "report":
-                r = {"project": a.project, "measurement": a.id, "conditions": a.conditions,
-                     "fixture": data.fixture(a.fixture) if a.fixture else None,
-                     "software": f"lux {__version__}",
-                     "method": "CIE 1931 2-deg analytic fit; CCT/Duv in CIE 1960 UCS",
-                     "uncertainty": "not quantified", "not_computed": ["CRI", "TLCI", "TM-30"],
-                     "targets": {"kelvin": a.target_k, "lux": a.target_lux}, "result": r}
-    except (OSError, ValueError) as e:
-        print("lux:", e, file=sys.stderr)
+            temporal_samples = (
+                [row[0] for row in data.load(args.flicker, 1)]
+                if args.flicker else None
+            )
+            result, _ = measure(
+                args.spectrum, args, args.lux, temporal_samples
+            )
+            if args.cmd == "report":
+                result = {
+                    "project": args.project,
+                    "measurement": args.id,
+                    "conditions": args.conditions,
+                    "fixture": (
+                        data.fixture(args.fixture) if args.fixture else None
+                    ),
+                    "software": "lux {}".format(__version__),
+                    "method": "CIE 1931 2-deg analytic fit; CCT/Duv in CIE 1960 UCS",
+                    "uncertainty": "not quantified",
+                    "not_computed": ["CRI", "TLCI", "TM-30"],
+                    "targets": {
+                        "kelvin": args.target_k,
+                        "lux": args.target_lux,
+                    },
+                    "result": result,
+                }
+
+    except (OSError, ValueError) as error:
+        print("lux:", error, file=sys.stderr)
         return 2
-    print(json.dumps(r, indent=2, allow_nan=False))
+
+    print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
