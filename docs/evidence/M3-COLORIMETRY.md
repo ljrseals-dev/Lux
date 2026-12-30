@@ -72,3 +72,8 @@
 - Main CI run #102 / `52744844836`: SUCCESS, 91 tests on Python 3.8, 3.12 and 3.13.
 - The merged code includes measured gel transmission, fixture records/comparison, flicker sampling assessment, camera timing estimates, integrated lighting recommendations and CLI workflows.
 - This does not close remaining scientific acceptance gates: authoritative CIE reference comparison, independent falsification and reproducible performance benchmarks remain outstanding.
+
+
+## PR #6 merge addendum — 2026-12-30
+
+PR #6 merged by `ljrseals-dev` as `f106aa4f564d843c91e5f28b442f45e6d5e0f554`. Main CI run #146 / `52747582108` passed 100 tests on Python 3.8, 3.12 and 3.13. The merged performance work adds cached midpoint integration weights and a faster Planckian locus path. Performance evidence reports both faster and slower operations; no overall performance gain is claimed. Official CIE dataset provenance is identified, but local acquisition and numerical table comparison remain NOT RUN.
