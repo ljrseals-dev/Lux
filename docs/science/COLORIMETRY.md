@@ -18,10 +18,10 @@ range. The integration grid is a numerical quadrature choice; it cannot recover
 narrow peaks that were not captured by the measuring instrument.
 
 The public `xyz()` function returns the unnormalized tristimulus integrals.
-Chromaticity and UCS calculations first scale the input by its peak to avoid
-unnecessary overflow or underflow in ratio calculations. An absolute XYZ
-integral can still overflow when the requested physical scale is outside the
-floating-point range; such results are rejected.
+Chromaticity and UCS calculations scale extremely weak inputs by their peak
+to avoid underflow in ratio calculations. Very large absolute inputs are not
+silently rescaled: the existing M2 overflow guard is retained, and an absolute
+XYZ integral outside the floating-point range is rejected.
 
 ## Planckian radiator
 
