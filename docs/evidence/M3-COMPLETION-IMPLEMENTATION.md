@@ -85,3 +85,14 @@ The measured gel, fixture, flicker, camera timing, integrated recommendation and
 PR #4 was merged by the repository owner at 2026-12-30T11:56:04Z. The resulting main SHA is `6f604b3a0b08bff8602279cd6904e733f716e49d`. GitHub Actions main push run #102 / `52744844836` completed successfully on Python 3.8, 3.12 and 3.13; each job reports 91 tests passed.
 
 The merged implementation is now part of main. Remaining M3 acceptance gates are authoritative CIE dataset provenance/comparison, independent scientific falsification, reproducible M2/M3 performance and memory benchmarks, and broader real-measurement end-to-end validation.
+
+
+## Subsequent evidence merges — 2026-12-30
+
+- Documentation follow-up PR #5 merged by `ljrseals-dev` as `3868736eb6edfcbc9092f3647e07bc962df217d5`.
+- Performance/CIE implementation PR #6 merged by `ljrseals-dev` as `f106aa4f564d843c91e5f28b442f45e6d5e0f554`.
+- Current main SHA at this update: `f106aa4f564d843c91e5f28b442f45e6d5e0f554`.
+- Main CI run #146 / `52747582108`: SUCCESS, 100 tests on Python 3.8, 3.12 and 3.13.
+- Two M2/M3 benchmark runs are now documented in `benchmarks/results/M2-M3-2026-12-30.md`; unique-spectrum CCT/full-analysis and CMF evaluation remain slower than M2.
+- Official CIE 1931 2-degree source, DOI, license and publisher checksums are documented. The dataset itself was not downloaded or embedded; local checksum verification and table comparison remain NOT RUN.
+- Independent falsification remains NOT RUN. Full M3 acceptance is therefore still open.
