@@ -51,6 +51,13 @@ def main():
         for i in range(10000)
     ]
 
+    temperature_counter = [0]
+
+    def unique_spectrum():
+        temperature = 1000.0 + ((temperature_counter[0] * 137.0) % 19000.0)
+        temperature_counter[0] += 1
+        return color.planck(temperature)
+
     def import_time():
         env = dict(os.environ)
         env["PYTHONPATH"] = root
@@ -79,10 +86,19 @@ def main():
         "cct_duv": timed(
             "cct_duv", lambda: color.cct_duv(spectrum), 3, args.repeats,
         ),
+        "cct_duv_unique": timed(
+            "cct_duv_unique", lambda: color.cct_duv(unique_spectrum()),
+            1, args.repeats,
+        ),
         "full_analysis": timed(
             "full_analysis",
             lambda: engine.analyze(spectrum, lux=600, flicker=samples),
             3, args.repeats,
+        ),
+        "full_analysis_unique": timed(
+            "full_analysis_unique",
+            lambda: engine.analyze(unique_spectrum(), lux=600, flicker=samples),
+            1, args.repeats,
         ),
         "flicker_metrics": timed(
             "flicker", lambda: flicker.metrics(samples), 5, args.repeats,
