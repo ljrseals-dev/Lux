@@ -15,7 +15,7 @@
 - Base SHA: `0c93833e94fe37dd195b9059bc32b83df23ad097`.
 - Latest source-code commit tested by CI: `a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7`.
 - PR head SHA is tracked in the live PR metadata; commits after the tested source-code commit are evidence-document-only updates.
-- PR #3: https://github.com/ljrseals-dev/Lux/pull/3 — open, draft, not merged.
+- PR #3: https://github.com/ljrseals-dev/Lux/pull/3 — subsequently merged on 2026-12-30 as `82380c7d89f283fb1ee7222debc61ea59e07f8bb`; the earlier draft/open wording below is historical and is superseded by the post-merge record.
 - Implemented: revised CIE 1960 signed perpendicular Duv using a finite-difference Planckian-locus tangent; visible-band-only peak normalization in the proprietary match score; weak-spectrum lifting while preserving M2 rejection of extreme absolute values; improved Planck constant and numeric guards; strict reference CSV validation; CSV comparison metadata and SHA-256 reporting; additional regression tests; science, API, user and limitations documentation.
 - Existing public function signatures are intended to remain unchanged.
 
@@ -53,4 +53,13 @@
 
 ## Acceptance state
 
-**IMPLEMENTED — VERIFIED** for the M3 colorimetry/CSV source-code slice described above by CI run #31. The earlier M3 attempt #21 was **FAILED** due to an identified M2 regression; the corrected implementation now passes the existing matrix. PR #3 remains open and draft. This is not full M3 completion. Do not merge. Human acceptance, independent scientific review, performance evidence, authoritative reference-data comparison and the remaining lighting-intelligence scope remain required.
+**IMPLEMENTED — VERIFIED** for the M3 colorimetry/CSV source-code slice described above by CI run #31. The earlier M3 attempt #21 was **FAILED** due to an identified M2 regression; the corrected implementation now passes the existing matrix. At the time this historical evidence was authored, PR #3 was open and draft. It was subsequently merged as `82380c7d89f283fb1ee7222debc61ea59e07f8bb`. This historical document does not establish full M3 completion. Human acceptance, independent scientific review, performance evidence, authoritative reference-data comparison and the remaining lighting-intelligence scope remain required.
+
+
+## Post-merge continuation addendum — 2026-12-30
+
+- PR #3 is **MERGED**, merge commit `82380c7d89f283fb1ee7222debc61ea59e07f8bb`.
+- Main push CI run #39 / `52740510695`: SUCCESS on Python 3.8, 3.12 and 3.13.
+- Full lighting-intelligence completion is continuing in PR #4: https://github.com/ljrseals-dev/Lux/pull/4.
+- The follow-on branch adds measured gel transmission, provenance-aware fixture records, sampling adequacy, camera timing, integrated lighting recommendations and CLI workflows. See `docs/evidence/M3-COMPLETION-IMPLEMENTATION.md` for exact commits and current CI evidence.
+- Authoritative CIE table comparison, performance benchmarks and independent scientific falsification remain outstanding unless separately evidenced.
