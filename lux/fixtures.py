@@ -194,8 +194,18 @@ def compare(left, right):
     a = validate_record(left)
     b = validate_record(right)
     result = {
-        "left": {"manufacturer": a.manufacturer, "model": a.model},
-        "right": {"manufacturer": b.manufacturer, "model": b.model},
+        "left": {
+            "manufacturer": a.manufacturer, "model": a.model,
+            "cct_kelvin": a.cct_kelvin, "duv": a.duv,
+            "illuminance_lux": a.illuminance_lux,
+            "verification_status": a.verification_status,
+        },
+        "right": {
+            "manufacturer": b.manufacturer, "model": b.model,
+            "cct_kelvin": b.cct_kelvin, "duv": b.duv,
+            "illuminance_lux": b.illuminance_lux,
+            "verification_status": b.verification_status,
+        },
         "cct_difference_kelvin": None,
         "duv_difference": None,
         "illuminance_ratio": None,
