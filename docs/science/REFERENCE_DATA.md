@@ -64,8 +64,8 @@ If the file's local SHA-256 exactly matches the CIE publisher-declared checksum,
 For an explicit, checksum-verified acquisition into a user-selected directory, run:
 
 ```sh
-python -m tools.fetch_cie_reference \\
-  --output data/reference/CIE_xyz_1931_2deg.csv \\
+python -m tools.fetch_cie_reference \
+  --output data/reference/CIE_xyz_1931_2deg.csv \
   --accept-license CC-BY-SA-4.0
 ```
 
