@@ -50,6 +50,11 @@ def validate_record(record):
     if not manufacturer.strip() or not model.strip():
         raise ValueError("fixture manufacturer and model must not be empty")
 
+    category = source.get("category") or "UNKNOWN"
+    source_type = source.get("source_type") or "UNKNOWN"
+    if not isinstance(category, str) or not isinstance(source_type, str):
+        raise ValueError("fixture category and source_type must be strings")
+
     spectrum = source.get("spectrum") or ()
     if spectrum:
         spectrum = tuple(validate.spectrum(spectrum))
@@ -78,6 +83,15 @@ def validate_record(record):
     conditions = mapping_or_none(source.get("measurement_conditions"), "measurement_conditions")
     provenance = mapping_or_none(source.get("source_provenance"), "source_provenance")
     uncertainty = mapping_or_none(source.get("uncertainty"), "uncertainty")
+    for name, value in (
+        ("measurement_conditions", conditions),
+        ("source_provenance", provenance),
+        ("uncertainty", uncertainty),
+    ):
+        try:
+            json.dumps(value, allow_nan=False)
+        except (TypeError, ValueError):
+            raise ValueError("{} must contain finite JSON-compatible values".format(name))
     limitations = source.get("operating_limitations") or ()
     if not isinstance(limitations, (list, tuple)) or any(not isinstance(v, str) for v in limitations):
         raise ValueError("operating_limitations must be a list of strings")
@@ -95,8 +109,8 @@ def validate_record(record):
     return FixtureRecord(
         manufacturer=manufacturer.strip(),
         model=model.strip(),
-        category=source.get("category") or "UNKNOWN",
-        source_type=source.get("source_type") or "UNKNOWN",
+        category=category,
+        source_type=source_type,
         spectrum=spectrum,
         cct_kelvin=cct,
         duv=duv,
@@ -177,6 +191,8 @@ def _spectral_similarity(left, right):
         width = wa1 - wa0
         area_a += width * (pa0 + pa1) / 2.0
         area_b += width * (pb0 + pb1) / 2.0
+    if not math.isfinite(area_a) or not math.isfinite(area_b):
+        raise ValueError("fixture spectral integration overflowed")
     if area_a <= 0.0 or area_b <= 0.0:
         raise ValueError("fixture spectra must contain positive integrated energy")
     for (wa0, pa0), (wa1, pa1), (_, pb0), (_, pb1) in zip(
@@ -186,6 +202,8 @@ def _spectral_similarity(left, right):
         d0 = abs(pa0 / area_a - pb0 / area_b)
         d1 = abs(pa1 / area_a - pb1 / area_b)
         difference += width * (d0 + d1) / 2.0
+    if not math.isfinite(difference):
+        raise ValueError("fixture spectral comparison overflowed")
     return max(0.0, min(100.0, 100.0 * (1.0 - 0.5 * difference)))
 
 
@@ -226,7 +244,11 @@ def compare(left, right):
         result["unknown"].append("duv_difference")
     if a.illuminance_lux is not None and b.illuminance_lux is not None:
         if a.illuminance_lux > 0:
-            result["illuminance_ratio"] = b.illuminance_lux / a.illuminance_lux
+            ratio = b.illuminance_lux / a.illuminance_lux
+            if math.isfinite(ratio):
+                result["illuminance_ratio"] = ratio
+            else:
+                result["unknown"].append("illuminance_ratio: numeric overflow")
         else:
             result["unknown"].append("illuminance_ratio: left illuminance is zero")
     else:
