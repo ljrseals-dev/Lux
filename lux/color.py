@@ -84,14 +84,48 @@ def _fine(spec):
             yield l0 + fraction * (l1 - l0), p0 + (p1 - p0) * fraction, width
 
 
+@lru_cache(maxsize=64)
+def _integration_weights(wavelengths):
+    """Precompute linear XYZ weights for a validated wavelength grid.
+
+    This is algebraically equivalent to _fine() midpoint integration: each
+    midpoint's interpolated power is distributed linearly to its two source
+    samples. Caching avoids repeating CMF evaluation for repeated SPD grids.
+    """
+    weights = [[0.0, 0.0, 0.0] for _ in wavelengths]
+    for index, (left, right) in enumerate(zip(wavelengths, wavelengths[1:])):
+        gap = right - left
+        if gap > 2000:
+            raise ValueError("wavelength gap too large")
+        count = max(1, math.ceil(gap))
+        width = gap / count
+        for sample in range(count):
+            fraction = (sample + 0.5) / count
+            functions = cmf(left + fraction * gap)
+            for channel in range(3):
+                contribution = functions[channel] * width
+                weights[index][channel] += contribution * (1.0 - fraction)
+                weights[index + 1][channel] += contribution * fraction
+    return tuple(tuple(row) for row in weights)
+
+
 def xyz(spec):
     """Integrate a spectrum against the analytic-fit CMFs to obtain XYZ."""
     spec = validate.spectrum(spec)
-    out = [0.0, 0.0, 0.0]
-    for wavelength, power, width in _fine(spec):
-        functions = cmf(wavelength)
-        for i in range(3):
-            out[i] += functions[i] * power * width
+    if len(spec) <= 4096:
+        weights = _integration_weights(tuple(wavelength for wavelength, _ in spec))
+        out = [
+            sum(power * weights[index][channel]
+                for index, (_, power) in enumerate(spec))
+            for channel in range(3)
+        ]
+    else:
+        # Avoid retaining large wavelength grids in the bounded cache.
+        out = [0.0, 0.0, 0.0]
+        for wavelength, power, width in _fine(spec):
+            functions = cmf(wavelength)
+            for channel in range(3):
+                out[channel] += functions[channel] * power * width
     if not all(math.isfinite(value) for value in out):
         raise ValueError("spectral values too large: integration overflowed")
     return out
