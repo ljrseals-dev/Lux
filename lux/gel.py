@@ -8,6 +8,8 @@ does not authenticate manufacturers or measurement instruments.
 from dataclasses import dataclass
 import math
 import os
+from bisect import bisect_right
+from itertools import islice
 
 from . import color, data, validate
 
@@ -25,9 +27,11 @@ class GelProfile:
 def validate_profile(samples):
     """Return validated immutable wavelength/transmission samples."""
     try:
-        pairs = list(samples)
+        pairs = list(islice(iter(samples), 10001))
     except (TypeError, ValueError):
         raise ValueError("gel profile must be an iterable of (nm, transmission) pairs")
+    if len(pairs) > 10000:
+        raise ValueError("gel profile exceeds 10000 measurements")
     if len(pairs) < 2:
         raise ValueError("gel profile needs at least 2 measurements")
     clean = []
@@ -81,27 +85,37 @@ def load_csv(path, name=None, provenance="UNKNOWN", synthetic=False):
 def _coerce_profile(profile):
     if isinstance(profile, GelProfile):
         samples = validate_profile(profile.samples)
+        if profile.data_status not in ("SYNTHETIC", "USER_SUPPLIED"):
+            raise ValueError("gel profile data_status must be SYNTHETIC or USER_SUPPLIED")
+        if not isinstance(profile.name, str) or not profile.name.strip():
+            raise ValueError("gel profile name must be a non-empty string")
+        if not isinstance(profile.provenance, str) or not profile.provenance.strip():
+            raise ValueError("gel profile provenance must be a non-empty string")
         return GelProfile(samples, profile.name, profile.provenance, profile.data_status)
     return create_profile(profile)
+
+
+def _interpolate_samples(samples, wavelength_nm):
+    if wavelength_nm < samples[0][0] or wavelength_nm > samples[-1][0]:
+        raise ValueError("gel profile does not cover requested wavelength; extrapolation is forbidden")
+    index = bisect_right(samples, (wavelength_nm, float("inf")))
+    if index == 0:
+        return samples[0][1]
+    if index >= len(samples):
+        return samples[-1][1]
+    left_nm, left_t = samples[index - 1]
+    right_nm, right_t = samples[index]
+    if wavelength_nm == left_nm:
+        return left_t
+    fraction = (wavelength_nm - left_nm) / (right_nm - left_nm)
+    return left_t + (right_t - left_t) * fraction
 
 
 def interpolate(profile, wavelength_nm):
     """Piecewise-linear transmission at wavelength_nm; never extrapolate."""
     profile = _coerce_profile(profile)
     validate.number(wavelength_nm, "wavelength", True)
-    wavelength_nm = float(wavelength_nm)
-    samples = profile.samples
-    if wavelength_nm < samples[0][0] or wavelength_nm > samples[-1][0]:
-        raise ValueError("gel profile does not cover requested wavelength; extrapolation is forbidden")
-    for (left_nm, left_t), (right_nm, right_t) in zip(samples, samples[1:]):
-        if left_nm <= wavelength_nm <= right_nm:
-            if wavelength_nm == left_nm:
-                return left_t
-            if wavelength_nm == right_nm:
-                return right_t
-            fraction = (wavelength_nm - left_nm) / (right_nm - left_nm)
-            return left_t + (right_t - left_t) * fraction
-    raise ValueError("gel interpolation failed")
+    return _interpolate_samples(profile.samples, float(wavelength_nm))
 
 
 def apply_transmission(source_spd, profile):
@@ -115,7 +129,7 @@ def apply_transmission(source_spd, profile):
     if source[0][0] < profile.samples[0][0] or source[-1][0] > profile.samples[-1][0]:
         raise ValueError("gel profile must cover the complete source SPD wavelength range")
     corrected = [
-        (wavelength, power * interpolate(profile, wavelength))
+        (wavelength, power * _interpolate_samples(profile.samples, wavelength))
         for wavelength, power in source
     ]
     if not any(power > 0.0 for _, power in corrected):
