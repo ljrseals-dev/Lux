@@ -58,6 +58,37 @@ def _validate_csv(raw):
     return len(rows)
 
 
+def _validate_publisher_values(raw):
+    """Cross-check CIE's independently published sample row and column sums.
+
+    The publisher metadata is an additional integrity check after both
+    publisher-declared file hashes have matched. It is not a substitute for
+    the cryptographic checksum or a numerical conformance assessment.
+    """
+    text = raw.decode("utf-8-sig")
+    reader = csv.reader(text.splitlines(), strict=True)
+    next(reader, None)
+    rows = []
+    for row in reader:
+        if row and any(field.strip() for field in row):
+            rows.append([float(field.strip()) for field in row])
+
+    if len(rows) != 471:
+        raise ValueError("publisher validation: expected 471 rows")
+    sample = rows[119]
+    expected_sample = (479.0, 0.1042979, 0.1334528, 0.8566193)
+    if any(abs(actual - expected) > 5e-10
+           for actual, expected in zip(sample, expected_sample)):
+        raise ValueError("publisher validation: sample row 120 did not match")
+    expected_sums = (280245.0, 106.865469489595,
+                     106.8569171011719, 106.892251278636)
+    actual_sums = tuple(sum(row[column] for row in rows)
+                        for column in range(4))
+    if any(abs(actual - expected) > 1e-9
+           for actual, expected in zip(actual_sums, expected_sums)):
+        raise ValueError("publisher validation: column sums did not match")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, help="destination CSV path")
@@ -113,6 +144,7 @@ def main(argv=None):
         if sha256 != EXPECTED_SHA256 or md5 != EXPECTED_MD5:
             raise ValueError("downloaded CIE CSV failed publisher checksum verification")
         row_count = _validate_csv(raw)
+        _validate_publisher_values(raw)
 
         parent = os.path.dirname(os.path.abspath(args.output))
         if not os.path.isdir(parent):
