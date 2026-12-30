@@ -15,3 +15,8 @@ The advice percentages are softmax urgency weights, not probabilities.
 Limits: advice only, no camera or lighting control. The match score is not CRI or TLCI.
 CCT and Duv are unreliable for strongly colored light. Gel values are approximate.
 Flicker samples must be taken much faster than the flicker itself.
+
+## 0.2 commands
+cct, validate, compare KEY FILL, mix a.csv=1 b.csv=0.5, flicker s.csv --rate 1000 --shutter 0.02,
+report s.csv --project P --id 1, gels --source 3200 --target 5600. See docs/science/METHODS.md.
+CSV allows one header row and no extra columns. CCT can now be null.

@@ -30,10 +30,23 @@ def uv(spec):
 
 _LOCUS = [(T, uv(planck(T))) for T in (1000 * 20**(i/300) for i in range(301))]
 
+def chromaticity(spec):
+    X, Y, Z = xyz(spec)
+    d = X + Y + Z
+    if d <= 0:
+        raise ValueError("spectrum has no visible energy")
+    x, y = X/d, Y/d
+    k = -2*x + 12*y + 3
+    return {"x": x, "y": y, "u_prime": 4*x/k, "v_prime": 9*y/k}
+
 def cct_duv(spec):
+    """(CCT, Duv). CCT is None outside |Duv| <= 0.05 or 1000-20000 K."""
     u, v = uv(spec)
     T, (pu, pv) = min(_LOCUS, key=lambda r: math.dist((u, v), r[1]))
-    return T, math.copysign(math.dist((u, v), (pu, pv)), v - pv)
+    duv = math.copysign(math.dist((u, v), (pu, pv)), v - pv)
+    if abs(duv) > .05 or T <= _LOCUS[0][0] or T >= _LOCUS[-1][0] * .999:
+        T = None
+    return T, duv
 
 def match_score(spec, cct):
     """8-band similarity to a blackbody, 0-100. NOT CRI or TLCI."""
