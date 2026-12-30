@@ -98,17 +98,16 @@ def xyz(spec):
 
 
 def _lift(spec):
-    """Scale a spectrum to unit peak for ratio-only calculations.
+    """Lift only extremely weak spectra for ratio-only calculations.
 
-    Scaling every nonzero spectrum (not only very weak spectra) prevents both
-    overflow and underflow while preserving chromaticity and CCT.
+    Very large absolute inputs are deliberately retained so the established
+    M2 overflow rejection remains fail-closed.
     """
     spec = validate.spectrum(spec)
     peak = max(power for _, power in spec)
-    if peak == 0.0:
-        return spec
-    return [(wavelength, power / peak) for wavelength, power in spec]
-
+    if 0.0 < peak < 1e-100:
+        return [(wavelength, power / peak) for wavelength, power in spec]
+    return spec
 
 def uv(spec):
     """Return CIE 1960 UCS (u, v), used for CCT and Duv."""
