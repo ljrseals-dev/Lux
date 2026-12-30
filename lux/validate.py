@@ -1,5 +1,6 @@
 """Shared input contracts. Everything here raises ValueError."""
 import math
+from itertools import islice
 
 MAX_SPECTRUM_SAMPLES = 10000
 
@@ -22,16 +23,21 @@ def kelvin(v, name):
         raise ValueError(f"{name} must be within 1000-20000 K")
     return v
 
-def spectrum(spec):
+def spectrum(spec, sort=False):
     """Validate strictly increasing (wavelength_nm, linear_power) samples."""
     try:
-        pairs = list(spec)
+        pairs = list(islice(iter(spec), MAX_SPECTRUM_SAMPLES + 1))
     except (TypeError, ValueError):
         raise ValueError("spectrum must be an iterable of (nm, power) pairs")
     if len(pairs) > MAX_SPECTRUM_SAMPLES:
         raise ValueError(f"spectrum exceeds {MAX_SPECTRUM_SAMPLES} samples")
     if len(pairs) < 2:
         raise ValueError("spectrum needs at least 2 samples")
+    if sort:
+        try:
+            pairs.sort(key=lambda pair: pair[0])
+        except (TypeError, IndexError):
+            raise ValueError("spectrum samples must contain sortable wavelength values")
     clean = []
     for pair in pairs:
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
