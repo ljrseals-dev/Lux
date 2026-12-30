@@ -59,10 +59,16 @@ def validate_record(record):
     cct = _optional_number(source.get("cct_kelvin"), "fixture CCT", True)
     if cct is not None and not 1000 <= cct <= 20000:
         raise ValueError("fixture CCT must be within 1000-20000 K")
-    duv = _optional_number(source.get("duv"), "fixture Duv")
+    duv_value = source.get("duv")
+    if duv_value is None:
+        duv = None
+    else:
+        if isinstance(duv_value, bool) or not isinstance(duv_value, (int, float)):
+            raise ValueError("fixture Duv must be a finite signed number")
+        if not math.isfinite(duv_value) or abs(duv_value) > 1.0:
+            raise ValueError("fixture Duv magnitude is outside the accepted numeric domain")
+        duv = float(duv_value)
     illuminance = _optional_number(source.get("illuminance_lux"), "fixture illuminance")
-    if duv is not None and abs(duv) > 1.0:
-        raise ValueError("fixture Duv magnitude is outside the accepted numeric domain")
 
     def mapping_or_none(value, name):
         if value is not None and not isinstance(value, dict):
