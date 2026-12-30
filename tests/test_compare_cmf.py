@@ -26,8 +26,8 @@ class CompareCmfCsvTests(unittest.TestCase):
         reference = self.read_text(
             "wavelength_nm,xbar,ybar,zbar\n"
             "\n"
-            "400,{:.12g},{:.12g},{:.12g}\n"
-            "401,{:.12g},{:.12g},{:.12g}\n".format(*color.cmf(400), *color.cmf(401))
+            "400,{:.17g},{:.17g},{:.17g}\n"
+            "401,{:.17g},{:.17g},{:.17g}\n".format(*color.cmf(400), *color.cmf(401))
         )
         self.assertEqual(reference["row_count"], 2)
         self.assertEqual(len(reference["sha256"]), 64)
@@ -37,8 +37,8 @@ class CompareCmfCsvTests(unittest.TestCase):
     def test_compare_is_self_consistent_not_external_validation(self):
         reference = self.read_text(
             "wavelength_nm,xbar,ybar,zbar\n"
-            "400,{:.12g},{:.12g},{:.12g}\n"
-            "401,{:.12g},{:.12g},{:.12g}\n".format(*color.cmf(400), *color.cmf(401))
+            "400,{:.17g},{:.17g},{:.17g}\n"
+            "401,{:.17g},{:.17g},{:.17g}\n".format(*color.cmf(400), *color.cmf(401))
         )
         result = compare(reference)
         self.assertFalse(result["official_cie_table_conformance"])
