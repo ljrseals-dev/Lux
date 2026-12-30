@@ -57,14 +57,19 @@ def match_score(spec, cct):
     """8-band similarity to a blackbody, 0-100. NOT CRI or TLCI."""
     spec = validate.spectrum(spec)
     validate.kelvin(cct, "CCT")
-    def bands(s):
+    def bands(samples):
         b = [0.0]*8
-        for l, p in s:
-            if 400 <= l < 700:
-                b[int((l-400) // 37.5)] += p
-        total = sum(b)
-        if total <= 0:
+        visible = [(l, p) for l, p in samples if 400 <= l < 700]
+        if not visible:
             raise ValueError("no energy between 400 and 700 nm")
+        peak = max(p for _, p in visible)
+        if peak <= 0:
+            raise ValueError("no energy between 400 and 700 nm")
+        for l, p in visible:
+            b[int((l-400) // 37.5)] += p / peak
+        total = sum(b)
+        if total <= 0 or not math.isfinite(total):
+            raise ValueError("spectral match normalization failed")
         return [x/total for x in b]
     dev = sum(abs(a-b) for a, b in zip(bands(spec), bands(planck(cct)))) / 8
     return max(0.0, 100 * (1 - 2.5*dev))
