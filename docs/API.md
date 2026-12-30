@@ -67,3 +67,38 @@ Validation and scientific-domain errors are reported as `ValueError`.
 File access and decoding failures may retain their standard Python exception
 types. CLI validation failures return exit status 2. The command line emits
 JSON for analysis operations and writes errors to standard error.
+
+
+## `lux.gel` — measured transmission
+
+- `create_profile(samples, name="unnamed", provenance="UNKNOWN", synthetic=False)` validates and labels a profile.
+- `load_csv(path, name=None, provenance="UNKNOWN", synthetic=False)` loads bounded two-column CSV input.
+- `interpolate(profile, wavelength_nm)` performs piecewise-linear interpolation without extrapolation.
+- `apply_transmission(source_spd, profile)` multiplies source power by measured transmission and requires complete source wavelength coverage.
+- `apply_stacked_transmission(source_spd, profiles)` applies multiple profiles multiplicatively.
+- `correction_report(source_spd, profiles)` returns before/after XYZ, chromaticity, CCT/Duv, corrected SPD and profile provenance.
+
+## `lux.fixtures` — fixture records
+
+- `from_dict(document)`, `load_json(path)`, `to_dict(record)` and `export_json(record, path=None)` provide validated JSON round trips.
+- `compare(left, right)` compares available CCT, Duv, illuminance and spectral measurements. Unknown comparisons remain null and are listed.
+- Spectral similarity requires identical wavelength grids; no resampling is silently performed.
+- Imported records remain `UNVERIFIED`. A date or provenance string does not authenticate a manufacturer claim.
+
+## `lux.flicker` — sampling assessment
+
+- `metrics(samples, rate_hz=None, shutter_s=None)` preserves the original percent-flicker/flicker-index API and optional DFT/shutter indicators.
+- `analyze_waveform(samples, rate_hz, max_expected_frequency_hz=None, min_observed_cycles=5, shutter_s=None)` reports record duration, Nyquist, resolution and adequacy. Without a declared upper modulation frequency, adequacy and aliasing remain UNKNOWN.
+
+## `lux.camera` — camera timing estimates
+
+- `assess(samples, sample_rate_hz, frame_rate_hz, shutter_angle_deg=None, shutter_time_s=None, max_expected_frequency_hz=None, sensor_readout_time_s=None)` calculates exposure timing and modulation-cycle estimates.
+- Exactly one shutter angle or shutter time is required.
+- Rolling-shutter timing remains UNKNOWN unless readout time is supplied; even then the result is estimate-only, not a sensor model or compatibility certification.
+
+## Extended CLI
+
+- `lux gel-apply source.csv gel.csv [gel2.csv ...]`
+- `lux fixture-compare fixture-a.json fixture-b.json`
+- `lux camera samples.csv --sample-rate HZ --frame-rate FPS (--shutter-angle DEG | --shutter-time SECONDS) [--max-frequency HZ]`
+- `lux flicker samples.csv --rate HZ [--max-frequency HZ] [--shutter SECONDS]`
