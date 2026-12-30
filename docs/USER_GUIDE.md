@@ -94,3 +94,66 @@ Read [COLORIMETRY.md](science/COLORIMETRY.md),
 [REFERENCE_DATA.md](science/REFERENCE_DATA.md), and
 [LIMITATIONS.md](LIMITATIONS.md) before using calculated values in a
 color-critical workflow.
+
+
+## Apply measured gel transmission
+
+Prepare a CSV with wavelength in nm and transmission fraction between 0 and 1:
+
+```csv
+wavelength_nm,transmission
+380,0.82
+400,0.78
+500,0.55
+700,0.31
+780,0.24
+```
+
+The values above are an illustrative file format only, not a manufacturer specification. Replace them with your own measured data and record its provenance.
+
+```sh
+python -m lux gel-apply source_spd.csv measured_gel.csv
+python -m lux gel-apply source_spd.csv measured_gel.csv second_measured_gel.csv
+```
+
+The gel profile must cover the complete source SPD wavelength range. Lux uses piecewise-linear interpolation and refuses extrapolation. Stacked profiles multiply their transmission curves.
+
+## Compare fixture records
+
+Create fixture JSON records with manufacturer/model identifiers and any available measurement fields. Unknown values may be omitted. Imported records remain UNVERIFIED.
+
+```sh
+python -m lux fixture-compare key-fixture.json fill-fixture.json
+```
+
+Spectral matching requires identical wavelength grids. It is a proprietary SPD shape comparison, not CRI, TLCI or TM-30.
+
+## Evaluate temporal samples against a camera setup
+
+```sh
+python -m lux flicker temporal_samples.csv --rate 5000 --max-frequency 200
+python -m lux camera temporal_samples.csv --sample-rate 5000 --frame-rate 24 --shutter-angle 180 --max-frequency 200
+```
+
+Declare the highest modulation frequency of interest. Without it, aliasing adequacy remains UNKNOWN. Camera output is a timing estimate, not a guarantee of compatibility or rolling-shutter performance.
+
+
+## Generate an integrated key/fill lighting report
+
+```sh
+python -m lux lighting key.json fill.json --target-cct 5600
+```
+
+Optional measured gels can be attached to either fixture:
+
+```sh
+python -m lux lighting key.json fill.json --key-gel key-gel.csv --fill-gel fill-gel.csv --target-cct 5600
+```
+
+To include camera timing, provide temporal samples and the acquisition configuration:
+
+```sh
+python -m lux lighting key.json fill.json --camera-samples temporal_samples.csv --sample-rate 5000 --frame-rate 24 --shutter-angle 180 --max-frequency 200
+```
+
+Recommendations identify their evidence basis as MEASURED, CALCULATED, HEURISTIC or UNKNOWN. Imported fixture data remains UNVERIFIED. Confidence is conservative and is not a calibrated probability. Unknown measurements are reported rather than filled in.
