@@ -77,6 +77,27 @@ def generate(comparison, target_cct_kelvin=None, camera_assessment=None):
             raise ValueError("target CCT must be numeric")
         if not 1000 <= target_cct_kelvin <= 20000:
             raise ValueError("target CCT must be within 1000-20000 K")
+        for side in ("left", "right"):
+            fixture = comparison.get(side, {})
+            measured_cct = fixture.get("cct_kelvin")
+            if measured_cct is None:
+                unknown.append("{} fixture target-CCT correction".format(side))
+                continue
+            mired_shift = 1e6 / target_cct_kelvin - 1e6 / measured_cct
+            if abs(mired_shift) >= 10.0:
+                recommendations.append(_recommendation(
+                    "The {} fixture differs from the target by {:+.1f} mired; evaluate a measured gel transmission curve or adjust the source, then remeasure.".format(side, mired_shift),
+                    "HEURISTIC", confidence,
+                    {
+                        "fixture": side,
+                        "reported_cct_kelvin": measured_cct,
+                        "target_cct_kelvin": target_cct_kelvin,
+                        "calculated_mired_shift": mired_shift,
+                    },
+                    source_limitations + [
+                        "Mired shift is a calculated estimate, not a physical gel transmission specification."
+                    ],
+                ))
 
     if camera_assessment is None:
         unknown.append("camera compatibility")
