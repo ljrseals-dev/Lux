@@ -68,6 +68,30 @@ class ExtendedCliTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["compatibility"], "ESTIMATE_ONLY")
 
+    def test_lighting_cli_generates_integrated_report(self):
+        left = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+        right = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+        self.addCleanup(lambda: os.path.exists(left.name) and os.unlink(left.name))
+        self.addCleanup(lambda: os.path.exists(right.name) and os.unlink(right.name))
+        json.dump({
+            "manufacturer": "synthetic", "model": "key", "cct_kelvin": 3200,
+            "duv": 0.001, "illuminance_lux": 900,
+        }, left)
+        json.dump({
+            "manufacturer": "synthetic", "model": "fill", "cct_kelvin": 5600,
+            "duv": -0.001, "illuminance_lux": 300,
+        }, right)
+        left.close()
+        right.close()
+        result = self.run_cli(
+            "lighting", left.name, right.name, "--target-cct", "5600"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertIn("comparison", report)
+        self.assertIn("recommendations", report)
+        self.assertEqual(report["key"]["model"], "key")
+
     def test_camera_cli_requires_shutter(self):
         result = self.run_cli(
             "camera", "unused.csv", "--sample-rate", "5000", "--frame-rate", "24"
