@@ -16,7 +16,25 @@ import sys
 from lux import color
 
 
-EXPECTED_HEADER = ["wavelength_nm", "xbar", "ybar", "zbar"]
+EXPECTED_HEADERS = {
+    ("wavelength_nm", "xbar", "ybar", "zbar"): "generic",
+    ("lambda", "x_bar", "y_bar", "z_bar"): "cie_2019",
+}
+CIE_1931_2DEG_SHA256 = "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1"
+CIE_1931_2DEG_METADATA = {
+    "publisher": "International Commission on Illumination (CIE)",
+    "title": "Colour-matching functions of CIE 1931 standard colorimetric observer",
+    "publication_year": 2019,
+    "doi": "10.25039/CIE.DS.xvudnb9b",
+    "original_source": "CIE 018:2019, Table 6",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "wavelength_range_nm": [360, 830],
+    "sampling_interval_nm": 1,
+    "interpolation_method": "linear",
+    "extrapolation_method": "zero",
+    "publisher_sha256": CIE_1931_2DEG_SHA256,
+}
 
 
 def read_reference(path):
@@ -35,8 +53,12 @@ def read_reference(path):
         if header is None:
             raise ValueError("reference CSV is empty")
         normalized = [field.strip().lower() for field in header]
-        if normalized != EXPECTED_HEADER:
-            raise ValueError("bad CSV header; expected " + ",".join(EXPECTED_HEADER))
+        if tuple(normalized) not in EXPECTED_HEADERS:
+            raise ValueError(
+                "bad CSV header; expected wavelength_nm,xbar,ybar,zbar "
+                "or lambda,x_bar,y_bar,z_bar"
+            )
+        header_kind = EXPECTED_HEADERS[tuple(normalized)]
 
         rows = []
         previous_wavelength = None
@@ -70,6 +92,7 @@ def read_reference(path):
         raise ValueError("reference CSV contains no data rows")
     return {
         "sha256": hashlib.sha256(raw).hexdigest(),
+        "header_kind": header_kind,
         "row_count": len(rows),
         "wavelength_min_nm": rows[0][0],
         "wavelength_max_nm": rows[-1][0],
@@ -91,8 +114,22 @@ def compare(reference):
             "maximum_absolute_error": error,
             "wavelength_nm": wavelength,
         }
+    is_official_cie = reference["sha256"] == CIE_1931_2DEG_SHA256
+    provenance = (
+        dict(CIE_1931_2DEG_METADATA)
+        if is_official_cie else {
+            "authority": "UNVERIFIED_USER_SUPPLIED",
+            "dataset_version": "UNKNOWN",
+            "license": "UNKNOWN",
+        }
+    )
+    provenance["local_sha256"] = reference["sha256"]
+    provenance["hash_matches_publisher"] = is_official_cie
     return {
         "reference_sha256": reference["sha256"],
+        "reference_header_kind": reference["header_kind"],
+        "reference_provenance": provenance,
+        "official_cie_reference_identified": is_official_cie,
         "row_count": reference["row_count"],
         "wavelength_range_nm": [
             reference["wavelength_min_nm"], reference["wavelength_max_nm"]

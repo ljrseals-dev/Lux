@@ -34,6 +34,19 @@ class CompareCmfCsvTests(unittest.TestCase):
         self.assertEqual(reference["wavelength_min_nm"], 400.0)
         self.assertEqual(reference["wavelength_max_nm"], 401.0)
 
+    def test_official_cie_header_is_accepted_and_not_misidentified(self):
+        reference = self.read_text(
+            "lambda,x_bar,y_bar,z_bar\n"
+            "400,{:.17g},{:.17g},{:.17g}\n".format(*color.cmf(400))
+        )
+        self.assertEqual(reference["header_kind"], "cie_2019")
+        result = compare(reference)
+        self.assertFalse(result["official_cie_reference_identified"])
+        self.assertEqual(
+            result["reference_provenance"]["authority"],
+            "UNVERIFIED_USER_SUPPLIED",
+        )
+
     def test_compare_is_self_consistent_not_external_validation(self):
         reference = self.read_text(
             "wavelength_nm,xbar,ybar,zbar\n"

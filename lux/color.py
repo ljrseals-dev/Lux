@@ -84,14 +84,48 @@ def _fine(spec):
             yield l0 + fraction * (l1 - l0), p0 + (p1 - p0) * fraction, width
 
 
+@lru_cache(maxsize=64)
+def _integration_weights(wavelengths):
+    """Precompute linear XYZ weights for a validated wavelength grid.
+
+    This is algebraically equivalent to _fine() midpoint integration: each
+    midpoint's interpolated power is distributed linearly to its two source
+    samples. Caching avoids repeating CMF evaluation for repeated SPD grids.
+    """
+    weights = [[0.0, 0.0, 0.0] for _ in wavelengths]
+    for index, (left, right) in enumerate(zip(wavelengths, wavelengths[1:])):
+        gap = right - left
+        if gap > 2000:
+            raise ValueError("wavelength gap too large")
+        count = max(1, math.ceil(gap))
+        width = gap / count
+        for sample in range(count):
+            fraction = (sample + 0.5) / count
+            functions = cmf(left + fraction * gap)
+            for channel in range(3):
+                contribution = functions[channel] * width
+                weights[index][channel] += contribution * (1.0 - fraction)
+                weights[index + 1][channel] += contribution * fraction
+    return tuple(tuple(row) for row in weights)
+
+
 def xyz(spec):
     """Integrate a spectrum against the analytic-fit CMFs to obtain XYZ."""
     spec = validate.spectrum(spec)
-    out = [0.0, 0.0, 0.0]
-    for wavelength, power, width in _fine(spec):
-        functions = cmf(wavelength)
-        for i in range(3):
-            out[i] += functions[i] * power * width
+    if len(spec) <= 4096:
+        weights = _integration_weights(tuple(wavelength for wavelength, _ in spec))
+        out = [
+            sum(power * weights[index][channel]
+                for index, (_, power) in enumerate(spec))
+            for channel in range(3)
+        ]
+    else:
+        # Avoid retaining large wavelength grids in the bounded cache.
+        out = [0.0, 0.0, 0.0]
+        for wavelength, power, width in _fine(spec):
+            functions = cmf(wavelength)
+            for channel in range(3):
+                out[channel] += functions[channel] * power * width
     if not all(math.isfinite(value) for value in out):
         raise ValueError("spectral values too large: integration overflowed")
     return out
@@ -118,13 +152,46 @@ def uv(spec):
     return 4.0 * X / denominator, 6.0 * Y / denominator
 
 
+# Planckian locus samples always use the same 5 nm grid. These cached
+# integration weights are exactly equivalent to xyz()'s 1 nm midpoint rule.
+_PLANCK_WAVELENGTHS = tuple(range(380, 781, 5))
+_PLANCK_WEIGHTS = _integration_weights(_PLANCK_WAVELENGTHS)
+
+
+@lru_cache(maxsize=4096)
+def _planck_uv(temperature):
+    """Fast Planckian UCS evaluation using the exact cached XYZ weights."""
+    validate.number(temperature, "blackbody temperature", True)
+    xyz_values = [0.0, 0.0, 0.0]
+    for index, wavelength_nm in enumerate(_PLANCK_WAVELENGTHS):
+        wavelength_m = wavelength_nm * 1e-9
+        exponent = _C2_M_K / (wavelength_m * temperature)
+        if exponent > 700.0:
+            power = 0.0
+        else:
+            denominator = wavelength_m ** 5 * math.expm1(exponent)
+            if denominator == 0.0:
+                raise ValueError("blackbody temperature is outside numeric range")
+            power = 1.0 / denominator
+        if not math.isfinite(power):
+            raise ValueError("blackbody calculation overflowed")
+        for channel in range(3):
+            xyz_values[channel] += power * _PLANCK_WEIGHTS[index][channel]
+    X, Y, Z = xyz_values
+    denominator = X + 15.0 * Y + 3.0 * Z
+    if denominator <= 0.0 or not math.isfinite(denominator):
+        raise ValueError("blackbody spectrum has no visible energy")
+    return 4.0 * X / denominator, 6.0 * Y / denominator
+
+
 # Grid extends beyond the supported range so exact 1000 K and 20000 K
 # endpoints can be refined without making the supported range a search edge.
 _GRID = [_LOCUS_MIN_K * (_LOCUS_MAX_K / _LOCUS_MIN_K) ** (i / 300.0)
          for i in range(301)]
-_LOCUS = [uv(planck(temperature)) for temperature in _GRID]
+_LOCUS = [_planck_uv(temperature) for temperature in _GRID]
 
 
+@lru_cache(maxsize=4096)
 def _nearest(point):
     """Coarse locus search followed by golden-section refinement in log(T)."""
     index = min(range(len(_GRID)),
@@ -134,9 +201,9 @@ def _nearest(point):
     golden = (math.sqrt(5.0) - 1.0) / 2.0
 
     def distance(log_temperature):
-        return math.dist(point, uv(planck(math.exp(log_temperature))))
+        return math.dist(point, _planck_uv(math.exp(log_temperature)))
 
-    for _ in range(32):
+    for _ in range(16):
         left = hi - golden * (hi - lo)
         right = lo + golden * (hi - lo)
         if distance(left) < distance(right):
@@ -153,7 +220,7 @@ def _signed_duv(point, temperature):
     established from the locus tangent in the direction of increasing
     temperature, not from the sign of the v-coordinate residual alone.
     """
-    locus_point = uv(planck(temperature))
+    locus_point = _planck_uv(temperature)
     delta_u = point[0] - locus_point[0]
     delta_v = point[1] - locus_point[1]
     step = 1e-4
@@ -161,8 +228,8 @@ def _signed_duv(point, temperature):
     upper = min(_LOCUS_MAX_K, temperature * math.exp(step))
     if upper <= lower:
         raise ValueError("cannot determine Planckian-locus tangent")
-    lower_uv = uv(planck(lower))
-    upper_uv = uv(planck(upper))
+    lower_uv = _planck_uv(lower)
+    upper_uv = _planck_uv(upper)
     span = math.log(upper) - math.log(lower)
     tangent_u = (upper_uv[0] - lower_uv[0]) / span
     tangent_v = (upper_uv[1] - lower_uv[1]) / span
@@ -196,6 +263,13 @@ def cct_duv(spec):
     """
     point = uv(spec)
     temperature = _nearest(point)
+    # Clamp only tiny endpoint overshoots caused by finite search tolerance.
+    # This does not extend the supported CCT domain for genuinely out-of-range
+    # chromaticities.
+    if _CCT_MIN_K - 0.05 <= temperature < _CCT_MIN_K:
+        temperature = _CCT_MIN_K
+    elif _CCT_MAX_K < temperature <= _CCT_MAX_K + 0.05:
+        temperature = _CCT_MAX_K
     duv = _signed_duv(point, temperature)
     if abs(duv) > 0.05 or not _CCT_MIN_K <= temperature <= _CCT_MAX_K:
         return None, duv
@@ -205,8 +279,10 @@ def cct_duv(spec):
 def match_score(spec, cct):
     """Return a proprietary 8-band SPD-shape similarity score (0-100).
 
-    This is not CRI, TLCI, TM-30, or any standardized color-rendering index.
-    The peak normalization is computed only over the scored 400-700 nm band.
+    Each band is integrated over the scored 400-700 nm region using the
+    piecewise-linear SPD between source samples. Power is normalized by the
+    peak within that region before integration. This is not CRI, TLCI, TM-30,
+    or a standardized color-rendering index.
     """
     spec = validate.spectrum(spec)
     validate.kelvin(cct, "CCT")
@@ -214,20 +290,47 @@ def match_score(spec, cct):
     def bands(samples):
         if samples[0][0] > 400.0 or samples[-1][0] < 700.0:
             raise ValueError("match score needs coverage of 400-700 nm")
-        visible = [power for wavelength, power in samples
-                   if 400.0 <= wavelength <= 700.0]
-        peak = max(visible)
+
+        def visible_segments():
+            for (left_w, left_p), (right_w, right_p) in zip(samples, samples[1:]):
+                lo = max(left_w, 400.0)
+                hi = min(right_w, 700.0)
+                if hi <= lo:
+                    continue
+                gap = right_w - left_w
+                if gap > 2000.0:
+                    raise ValueError("wavelength gap too large")
+                cursor = lo
+                while cursor < hi:
+                    band = min(7, int((cursor - 400.0) / 37.5))
+                    boundary = 400.0 + (band + 1) * 37.5
+                    stop = min(hi, boundary)
+                    left_fraction = (cursor - left_w) / gap
+                    right_fraction = (stop - left_w) / gap
+                    power_left = left_p + (right_p - left_p) * left_fraction
+                    power_right = left_p + (right_p - left_p) * right_fraction
+                    yield band, stop - cursor, power_left, power_right
+                    cursor = stop
+
+        segments = list(visible_segments())
+        peak = max(
+            max(power_left, power_right)
+            for _, _, power_left, power_right in segments
+        ) if segments else 0.0
         if peak <= 0.0:
             raise ValueError("no energy between 400 and 700 nm")
         result = [0.0] * 8
-        for wavelength, power, width in _fine(samples):
-            if 400.0 <= wavelength < 700.0:
-                band = min(7, int((wavelength - 400.0) // 37.5))
-                result[band] += (power / peak) * width
+        for band, width, power_left, power_right in segments:
+            result[band] += (
+                (power_left / peak) + (power_right / peak)
+            ) * width / 2.0
         total = sum(result)
         if total <= 0.0 or not math.isfinite(total):
             raise ValueError("spectral match normalization failed")
         return [value / total for value in result]
 
-    deviation = sum(abs(a - b) for a, b in zip(bands(spec), bands(planck(cct)))) / 8.0
+    deviation = sum(
+        abs(left - right)
+        for left, right in zip(bands(spec), bands(planck(cct)))
+    ) / 8.0
     return max(0.0, 100.0 * (1.0 - 2.5 * deviation))
