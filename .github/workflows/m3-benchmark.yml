@@ -5,6 +5,7 @@ on:
     branches: [lux/m3-performance-falsification-004]
     paths:
       - "benchmarks/**"
+      - "lux/**"
       - ".github/workflows/m3-benchmark.yml"
   pull_request:
     paths:
