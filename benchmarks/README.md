@@ -34,3 +34,6 @@ The harness also reports repeated-spectrum and unique-spectrum CCT/Duv and full-
 
 
 The current Planckian refinement uses a bounded 16-iteration golden-section search with a narrowly bounded 0.05 K endpoint tolerance. The regression suite verifies the 1000 K and 20000 K boundaries; benchmark results must be read together with the unique-spectrum CCT measurement.
+
+
+The spectral similarity score now integrates piecewise-linear SPD area directly into the eight 400–700 nm bands, splitting intervals at band boundaries. This is mathematically equivalent to integrating the linear SPD over each band and avoids oversampling every interval into 1 nm midpoint bins. The score remains proprietary and is not a standardized rendering metric.
