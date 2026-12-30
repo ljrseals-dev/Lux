@@ -1,0 +1,203 @@
+{
+  "work_order": "LUX-M3-REC-001",
+  "repository": "ljrseals-dev/Lux",
+  "inspected_main_sha": "82380c7d89f283fb1ee7222debc61ea59e07f8bb",
+  "pr_3": {
+    "number": 3,
+    "state": "closed",
+    "merged": true,
+    "merge_sha": "82380c7d89f283fb1ee7222debc61ea59e07f8bb",
+    "head_sha": "c1abc26ebb08b38cbaabe237fe519d85b4c09093",
+    "source_ci_sha": "a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7"
+  },
+  "m2_merge_sha": "148b2ec9b13b313766d4d11fcf7466f0a64eb91e",
+  "continuation_branch": {
+    "name": "lux/m3-lighting-intelligence-completion",
+    "base_sha": "82380c7d89f283fb1ee7222debc61ea59e07f8bb"
+  },
+  "ci": {
+    "run_number": 39,
+    "run_id": "52740510695",
+    "commit_sha": "82380c7d89f283fb1ee7222debc61ea59e07f8bb",
+    "conclusion": "success",
+    "python_matrix": [
+      "3.8",
+      "3.12",
+      "3.13"
+    ],
+    "commands": [
+      "python -m pip install .",
+      "python -m unittest discover -s tests -v"
+    ],
+    "per_job_test_counts": "not established in this inspection"
+  },
+  "components": [
+    {
+      "component": "colorimetry",
+      "path": "lux/color.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "Wyman-Sloan-Shirley analytic CMF approximation",
+        "Planckian SPD",
+        "XYZ integration",
+        "xy and u'v'",
+        "CIE 1960 UCS",
+        "CCT/Duv",
+        "proprietary eight-band similarity"
+      ],
+      "limitations": [
+        "not official CIE tabulated data",
+        "no authoritative reference comparison"
+      ]
+    },
+    {
+      "component": "spectrum_io_fixture_metadata",
+      "path": "lux/data.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "bounded CSV/JSON loading",
+        "identical-grid spectral mixing",
+        "fixture metadata JSON validation"
+      ],
+      "limitations": [
+        "no measured gel filtering",
+        "no full fixture spectral schema/comparison"
+      ]
+    },
+    {
+      "component": "analysis",
+      "path": "lux/engine.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "spectrum analysis",
+        "heuristic advice",
+        "mired shift",
+        "approximate CTO/CTB table"
+      ],
+      "limitations": [
+        "gel is not measured transmission",
+        "no integrated camera/fixture evidence model"
+      ]
+    },
+    {
+      "component": "flicker",
+      "path": "lux/flicker.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "percent flicker",
+        "flicker index",
+        "dominant DFT bin",
+        "heuristic shutter indicator"
+      ],
+      "limitations": [
+        "no comprehensive sampling adequacy/aliasing framework",
+        "no camera compatibility certification"
+      ]
+    },
+    {
+      "component": "validation",
+      "path": "lux/validate.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "finite scalar validation",
+        "strict spectrum validation",
+        "sample limit"
+      ],
+      "limitations": [
+        "spectral missing-data policy needs explicit extension without weakening contracts"
+      ]
+    },
+    {
+      "component": "cli",
+      "path": "lux/__main__.py",
+      "status": "VERIFIED",
+      "capabilities": [
+        "analyze",
+        "report",
+        "cct",
+        "validate",
+        "compare",
+        "mix",
+        "flicker",
+        "gel/gels",
+        "demo"
+      ],
+      "limitations": [
+        "gel commands are mired estimates; no measured gel, fixture compare, camera assess or lighting recommend command"
+      ]
+    },
+    {
+      "component": "measured_gel",
+      "path": "lux/gel.py",
+      "status": "NOT IMPLEMENTED",
+      "required": [
+        "CSV transmission curves",
+        "interpolation/no extrapolation",
+        "source SPD correction",
+        "stacking",
+        "XYZ/chromaticity/CCT/Duv",
+        "reports"
+      ]
+    },
+    {
+      "component": "fixture_intelligence",
+      "path": "lux/fixtures.py",
+      "status": "NOT IMPLEMENTED",
+      "required": [
+        "structured records",
+        "provenance",
+        "uncertainty",
+        "JSON import/export",
+        "spectral comparison"
+      ]
+    },
+    {
+      "component": "camera_assessment",
+      "path": "lux/camera.py",
+      "status": "NOT IMPLEMENTED",
+      "required": [
+        "frame rate",
+        "shutter timing",
+        "sampling interaction",
+        "rolling shutter risk",
+        "uncertainty"
+      ]
+    },
+    {
+      "component": "lighting_analysis",
+      "path": "lux/analysis.py and lux/lighting.py",
+      "status": "NOT IMPLEMENTED",
+      "required": [
+        "integrated fixture/gel/flicker/camera analysis"
+      ]
+    },
+    {
+      "component": "recommendations",
+      "path": "lux/recommendations.py",
+      "status": "NOT IMPLEMENTED",
+      "required": [
+        "MEASURED/CALCULATED/HEURISTIC/UNKNOWN evidence basis",
+        "confidence",
+        "limitations",
+        "missing measurements"
+      ]
+    }
+  ],
+  "tests": {
+    "existing": [
+      "tests/test_colorimetry.py",
+      "tests/test_compare_cmf.py",
+      "tests/test_contracts.py",
+      "tests/test_hardening.py",
+      "tests/test_lux.py"
+    ],
+    "local_execution": "NOT RUN",
+    "ci_execution": "VERIFIED SUCCESS in run 52740510695"
+  },
+  "known_gates": {
+    "authoritative_cie_data": "BLOCKED",
+    "performance_benchmarks": "NOT RUN",
+    "independent_falsification": "NOT RUN",
+    "full_gel_fixture_camera_lighting_integration": "NOT IMPLEMENTED"
+  }
+}
