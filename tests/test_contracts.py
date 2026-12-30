@@ -73,6 +73,10 @@ class Contracts(unittest.TestCase):
                 flicker.metrics([1, 2, 1, 2], rate, shutter)
         self.assertEqual(flicker.metrics([1e308, 1e308, 1e308, 1e308])["percent"], 0)
 
+    def test_match_score_large_finite_power(self):
+        large = [(l, 1e308) for l, _ in S]
+        self.assertTrue(math.isfinite(color.match_score(large, 5600)))
+
     def test_csv_row_limit_and_invalid_columns(self):
         import os, tempfile
         fd, path = tempfile.mkstemp(suffix=".csv")
