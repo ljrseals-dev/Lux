@@ -203,7 +203,7 @@ def _nearest(point):
     def distance(log_temperature):
         return math.dist(point, _planck_uv(math.exp(log_temperature)))
 
-    for _ in range(32):
+    for _ in range(16):
         left = hi - golden * (hi - lo)
         right = lo + golden * (hi - lo)
         if distance(left) < distance(right):
@@ -263,6 +263,13 @@ def cct_duv(spec):
     """
     point = uv(spec)
     temperature = _nearest(point)
+    # Clamp only tiny endpoint overshoots caused by finite search tolerance.
+    # This does not extend the supported CCT domain for genuinely out-of-range
+    # chromaticities.
+    if _CCT_MIN_K - 0.05 <= temperature < _CCT_MIN_K:
+        temperature = _CCT_MIN_K
+    elif _CCT_MAX_K < temperature <= _CCT_MAX_K + 0.05:
+        temperature = _CCT_MAX_K
     duv = _signed_duv(point, temperature)
     if abs(duv) > 0.05 or not _CCT_MIN_K <= temperature <= _CCT_MAX_K:
         return None, duv
