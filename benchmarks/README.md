@@ -23,3 +23,8 @@ python benchmarks/compare.py --baseline m2.json --candidate candidate.json --out
 ```
 
 Benchmark outputs are environment-specific. A speedup ratio is not a universal performance claim. The M2 baseline and candidate must use the same runner and Python version for a meaningful comparison. Missing features are reported as NOT IMPLEMENTED, not zero-time operations.
+
+
+## Optimization follow-up
+
+The first M2/M3 benchmark run exposed a substantial CCT/Duv regression caused by repeatedly recomputing the same wavelength-grid CMF integration weights. The implementation now caches the exact linear midpoint-integration weights by wavelength grid. This preserves the existing midpoint method while reducing repeated integration work. A new benchmark run is required to measure the change; do not infer an improvement from the implementation alone.
