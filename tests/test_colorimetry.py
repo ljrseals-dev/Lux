@@ -52,3 +52,33 @@ class Synthetic(unittest.TestCase):
     def test_score_needs_coverage(self):
         with self.assertRaises(ValueError):
             color.match_score([(500, 1), (600, 1)], 5600)
+
+    def test_chromaticity_scale_invariance_across_extremes(self):
+        base = color.chromaticity(color.planck(5600))
+        for scale in (1e-300, 1e-150, 1e150, 1e200):
+            scaled = [(wavelength, power * scale)
+                      for wavelength, power in color.planck(5600)]
+            result = color.chromaticity(scaled)
+            self.assertAlmostEqual(result["x"], base["x"], places=12)
+            self.assertAlmostEqual(result["y"], base["y"], places=12)
+
+    def test_match_score_normalizes_only_visible_band(self):
+        base = color.planck(5600)
+        scaled_with_extreme_out_of_band_power = [
+            (wavelength, power * 1e-150 if 400 <= wavelength <= 700 else 1e308)
+            for wavelength, power in base
+        ]
+        self.assertAlmostEqual(
+            color.match_score(scaled_with_extreme_out_of_band_power, 5600),
+            color.match_score(base, 5600),
+            places=10,
+        )
+
+    def test_planck_rejects_unrepresentable_underflow(self):
+        with self.assertRaises(ValueError):
+            color.planck(1e-300)
+
+    def test_cmf_rejects_invalid_wavelength(self):
+        for wavelength in (0, -1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                color.cmf(wavelength)

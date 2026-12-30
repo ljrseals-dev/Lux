@@ -1,111 +1,233 @@
-"""Spectrum -> colorimetry. Spectra are lists of (nm, power)."""
+"""Spectrum-to-colorimetry calculations.
+
+The CMF implementation is the Wyman, Sloan & Shirley analytic approximation,
+not an official CIE tabulation. Spectra are (wavelength_nm, linear_power).
+"""
 import math
 from functools import lru_cache
+
 from . import validate
+
+# CODATA-compatible second radiation constant, c2 = h*c/k_B (m K).
+_C2_M_K = 1.438776877e-2
+_CCT_MIN_K = 1000.0
+_CCT_MAX_K = 20000.0
+_LOCUS_MIN_K = 900.0
+_LOCUS_MAX_K = 22000.0
+
 
 def _g(x, mu, a, b):
     return math.exp(-0.5 * ((x - mu) / (a if x < mu else b)) ** 2)
 
+
 @lru_cache(maxsize=4096)
 def cmf(l):
-    """CIE 1931 2-degree analytic fit (Wyman, Sloan, Shirley 2013)."""
-    return (1.056*_g(l,599.8,37.9,31.0) + .362*_g(l,442.0,16.0,26.7) - .065*_g(l,501.1,20.4,26.2),
-            .821*_g(l,568.8,46.9,40.5) + .286*_g(l,530.9,16.3,31.1),
-            1.217*_g(l,437.0,11.8,36.0) + .681*_g(l,459.0,26.0,13.8))
+    """Return analytic-fit CIE 1931 2-degree x-bar, y-bar, z-bar values.
+
+    This is the Wyman, Sloan & Shirley (2013) approximation; it is not the
+    official tabulated CIE 1931 2-degree dataset.
+    """
+    l = float(l)
+    if not math.isfinite(l) or l <= 0:
+        raise ValueError("wavelength must be finite and positive")
+    return (
+        1.056 * _g(l, 599.8, 37.9, 31.0)
+        + 0.362 * _g(l, 442.0, 16.0, 26.7)
+        - 0.065 * _g(l, 501.1, 20.4, 26.2),
+        0.821 * _g(l, 568.8, 46.9, 40.5)
+        + 0.286 * _g(l, 530.9, 16.3, 31.1),
+        1.217 * _g(l, 437.0, 11.8, 36.0)
+        + 0.681 * _g(l, 459.0, 26.0, 13.8),
+    )
+
 
 def planck(T):
+    """Return relative Planck spectral radiance samples from 380-780 nm.
+
+    Wavelengths are converted from nm to metres before evaluating Planck's
+    spectral-radiance shape. The common 2*h*c**2 factor is omitted because
+    this API returns a relative spectrum used for chromaticity/matching.
+    """
     validate.number(T, "blackbody temperature", True)
-    return [(l, 1 / ((l*1e-9)**5 * math.expm1(1.4388e-2 / (l*1e-9*T)))) for l in range(380, 781, 5)]
+    out = []
+    for wavelength_nm in range(380, 781, 5):
+        wavelength_m = wavelength_nm * 1e-9
+        exponent = _C2_M_K / (wavelength_m * T)
+        if exponent > 700.0:
+            power = 0.0
+        else:
+            denominator = wavelength_m ** 5 * math.expm1(exponent)
+            if denominator == 0.0:
+                raise ValueError("blackbody temperature is outside numeric range")
+            power = 1.0 / denominator
+        if not math.isfinite(power):
+            raise ValueError("blackbody calculation overflowed")
+        out.append((wavelength_nm, power))
+    if not any(power > 0.0 for _, power in out):
+        raise ValueError("blackbody spectrum underflowed at this temperature")
+    return out
+
 
 def _fine(spec):
-    """(nm, power, width) in steps of 1 nm or less, linear between samples. No extrapolation."""
+    """Yield midpoint samples with widths <=1 nm using linear interpolation.
+
+    No extrapolation is performed. The 1 nm cap is a numerical integration
+    resolution, not a claim that unmeasured narrow spectral features are known.
+    """
     for (l0, p0), (l1, p1) in zip(spec, spec[1:]):
         if l1 - l0 > 2000:
             raise ValueError("wavelength gap too large")
         n = max(1, math.ceil(l1 - l0))
-        w = (l1 - l0) / n
+        width = (l1 - l0) / n
         for i in range(n):
-            yield l0 + (i+.5)*w, p0 + (p1-p0)*(i+.5)/n, w
+            fraction = (i + 0.5) / n
+            yield l0 + fraction * (l1 - l0), p0 + (p1 - p0) * fraction, width
+
 
 def xyz(spec):
+    """Integrate a spectrum against the analytic-fit CMFs to obtain XYZ."""
     spec = validate.spectrum(spec)
     out = [0.0, 0.0, 0.0]
-    for l, p, w in _fine(spec):
-        for i, c in enumerate(cmf(l)):
-            out[i] += c * p * w
-    if not all(map(math.isfinite, out)):
+    for wavelength, power, width in _fine(spec):
+        functions = cmf(wavelength)
+        for i in range(3):
+            out[i] += functions[i] * power * width
+    if not all(math.isfinite(value) for value in out):
         raise ValueError("spectral values too large: integration overflowed")
     return out
 
+
 def _lift(spec):
-    """Rescale extremely weak spectra so ratios do not underflow."""
+    """Lift only extremely weak spectra for ratio-only calculations.
+
+    Very large absolute inputs are deliberately retained so the established
+    M2 overflow rejection remains fail-closed.
+    """
     spec = validate.spectrum(spec)
-    peak = max(p for _, p in spec)
-    return [(l, p/peak) for l, p in spec] if 0 < peak < 1e-100 else spec
+    peak = max(power for _, power in spec)
+    if 0.0 < peak < 1e-100:
+        return [(wavelength, power / peak) for wavelength, power in spec]
+    return spec
 
 def uv(spec):
-    """CIE 1960 UCS, the space Duv and CCT are defined in."""
+    """Return CIE 1960 UCS (u, v), used for CCT and Duv."""
     X, Y, Z = xyz(_lift(spec))
-    d = X + 15*Y + 3*Z
-    if d <= 0:
+    denominator = X + 15.0 * Y + 3.0 * Z
+    if denominator <= 0.0 or not math.isfinite(denominator):
         raise ValueError("spectrum has no visible energy")
-    return 4*X/d, 6*Y/d
+    return 4.0 * X / denominator, 6.0 * Y / denominator
 
-# Grid extends past the supported 1000-20000 K so the limits themselves can be resolved.
-_GRID = [900 * (22000/900)**(i/300) for i in range(301)]
-_LOCUS = [uv(planck(T)) for T in _GRID]
+
+# Grid extends beyond the supported range so exact 1000 K and 20000 K
+# endpoints can be refined without making the supported range a search edge.
+_GRID = [_LOCUS_MIN_K * (_LOCUS_MAX_K / _LOCUS_MIN_K) ** (i / 300.0)
+         for i in range(301)]
+_LOCUS = [uv(planck(temperature)) for temperature in _GRID]
+
 
 def _nearest(point):
-    """Coarse grid, then golden-section search in log(T)."""
-    i = min(range(len(_GRID)), key=lambda k: math.dist(point, _LOCUS[k]))
-    lo = math.log(_GRID[max(i-1, 0)])
-    hi = math.log(_GRID[min(i+1, len(_GRID)-1)])
-    dist = lambda t: math.dist(point, uv(planck(math.exp(t))))
-    g = (5**.5 - 1) / 2
-    for _ in range(24):
-        m1, m2 = hi - g*(hi-lo), lo + g*(hi-lo)
-        if dist(m1) < dist(m2):
-            hi = m2
+    """Coarse locus search followed by golden-section refinement in log(T)."""
+    index = min(range(len(_GRID)),
+                key=lambda i: math.dist(point, _LOCUS[i]))
+    lo = math.log(_GRID[max(index - 1, 0)])
+    hi = math.log(_GRID[min(index + 1, len(_GRID) - 1)])
+    golden = (math.sqrt(5.0) - 1.0) / 2.0
+
+    def distance(log_temperature):
+        return math.dist(point, uv(planck(math.exp(log_temperature))))
+
+    for _ in range(32):
+        left = hi - golden * (hi - lo)
+        right = lo + golden * (hi - lo)
+        if distance(left) < distance(right):
+            hi = right
         else:
-            lo = m1
-    return math.exp((lo+hi)/2)
+            lo = left
+    return math.exp((lo + hi) / 2.0)
+
+
+def _signed_duv(point, temperature):
+    """Signed perpendicular distance to the locus in CIE 1960 UCS.
+
+    Positive is the conventional above-locus (green) side. The sign is
+    established from the locus tangent in the direction of increasing
+    temperature, not from the sign of the v-coordinate residual alone.
+    """
+    locus_point = uv(planck(temperature))
+    delta_u = point[0] - locus_point[0]
+    delta_v = point[1] - locus_point[1]
+    step = 1e-4
+    lower = max(_LOCUS_MIN_K, temperature * math.exp(-step))
+    upper = min(_LOCUS_MAX_K, temperature * math.exp(step))
+    if upper <= lower:
+        raise ValueError("cannot determine Planckian-locus tangent")
+    lower_uv = uv(planck(lower))
+    upper_uv = uv(planck(upper))
+    span = math.log(upper) - math.log(lower)
+    tangent_u = (upper_uv[0] - lower_uv[0]) / span
+    tangent_v = (upper_uv[1] - lower_uv[1]) / span
+    # For increasing temperature, the positive normal is (t_v, -t_u).
+    normal_u, normal_v = tangent_v, -tangent_u
+    norm = math.hypot(normal_u, normal_v)
+    if norm == 0.0 or not math.isfinite(norm):
+        raise ValueError("invalid Planckian-locus tangent")
+    return (delta_u * normal_u + delta_v * normal_v) / norm
+
 
 def chromaticity(spec):
+    """Return CIE 1931 xy and CIE 1976 u'v' chromaticity coordinates."""
     X, Y, Z = xyz(_lift(spec))
-    d = X + Y + Z
-    if d <= 0:
+    denominator = X + Y + Z
+    if denominator <= 0.0 or not math.isfinite(denominator):
         raise ValueError("spectrum has no visible energy")
-    x, y = X/d, Y/d
-    k = -2*x + 12*y + 3
-    return {"x": x, "y": y, "u_prime": 4*x/k, "v_prime": 9*y/k}
+    x, y = X / denominator, Y / denominator
+    k = -2.0 * x + 12.0 * y + 3.0
+    if k <= 0.0 or not math.isfinite(k):
+        raise ValueError("invalid chromaticity denominator")
+    return {"x": x, "y": y, "u_prime": 4.0 * x / k,
+            "v_prime": 9.0 * y / k}
+
 
 def cct_duv(spec):
-    """(CCT, Duv). CCT is None outside |Duv| <= 0.05 or 1000-20000 K."""
-    u, v = uv(spec)
-    T = _nearest((u, v))
-    pu, pv = uv(planck(T))
-    duv = math.copysign(math.dist((u, v), (pu, pv)), v - pv)
-    if abs(duv) > .05 or not 999.5 <= T <= 20010:
+    """Return (CCT_K, signed_Duv); CCT is None outside the supported region.
+
+    Duv is the signed perpendicular distance in CIE 1960 UCS. CCT is withheld
+    when |Duv| > 0.05 or the nearest locus temperature is outside 1000-20000 K.
+    """
+    point = uv(spec)
+    temperature = _nearest(point)
+    duv = _signed_duv(point, temperature)
+    if abs(duv) > 0.05 or not _CCT_MIN_K <= temperature <= _CCT_MAX_K:
         return None, duv
-    return min(max(T, 1000.0), 20000.0), duv
+    return temperature, duv
+
 
 def match_score(spec, cct):
-    """8-band similarity to a blackbody, 0-100. NOT CRI or TLCI."""
+    """Return a proprietary 8-band SPD-shape similarity score (0-100).
+
+    This is not CRI, TLCI, TM-30, or any standardized color-rendering index.
+    The peak normalization is computed only over the scored 400-700 nm band.
+    """
     spec = validate.spectrum(spec)
     validate.kelvin(cct, "CCT")
+
     def bands(samples):
-        if samples[0][0] > 400 or samples[-1][0] < 700:
+        if samples[0][0] > 400.0 or samples[-1][0] < 700.0:
             raise ValueError("match score needs coverage of 400-700 nm")
-        b = [0.0]*8
-        peak = max(p for _, p in samples)
-        if peak <= 0:
+        visible = [power for wavelength, power in samples
+                   if 400.0 <= wavelength <= 700.0]
+        peak = max(visible)
+        if peak <= 0.0:
             raise ValueError("no energy between 400 and 700 nm")
-        for l, p, w in _fine(samples):
-            if 400 <= l < 700:
-                b[int((l-400) // 37.5)] += p / peak * w
-        total = sum(b)
-        if total <= 0 or not math.isfinite(total):
+        result = [0.0] * 8
+        for wavelength, power, width in _fine(samples):
+            if 400.0 <= wavelength < 700.0:
+                band = min(7, int((wavelength - 400.0) // 37.5))
+                result[band] += (power / peak) * width
+        total = sum(result)
+        if total <= 0.0 or not math.isfinite(total):
             raise ValueError("spectral match normalization failed")
-        return [x/total for x in b]
-    dev = sum(abs(a-b) for a, b in zip(bands(spec), bands(planck(cct)))) / 8
-    return max(0.0, 100 * (1 - 2.5*dev))
+        return [value / total for value in result]
+
+    deviation = sum(abs(a - b) for a, b in zip(bands(spec), bands(planck(cct)))) / 8.0
+    return max(0.0, 100.0 * (1.0 - 2.5 * deviation))
