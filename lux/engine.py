@@ -34,7 +34,7 @@ def analyze(spec, lux=None, flicker=None, target_k=5600, target_lux=800):
     fm = None if flicker is None else metrics(flicker)
     r = {"status": "RED", "validity": "invalid", "flags": [], "advice": [], "unchecked": []}
     try:
-        clean = validate.spectrum(sorted(spec)) if spec else []
+        clean = validate.spectrum(spec, sort=True) if spec else []
     except (ValueError, TypeError, OverflowError):
         clean = []
     if (len(clean) < 10 or clean[0][0] > 400 or clean[-1][0] < 700
