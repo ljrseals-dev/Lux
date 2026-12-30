@@ -1,9 +1,10 @@
 # Lux M3 Completion — Implementation and Verification Evidence
 
 **Work order:** `LUX-M3-INT-012` (in progress)  
-**Continuation PR:** [#4](https://github.com/ljrseals-dev/Lux/pull/4) — draft  
+**Continuation PR:** [#4](https://github.com/ljrseals-dev/Lux/pull/4) — MERGED  
 **Prompt work-order PR:** [Prompt-Playbook-Pro #7](https://github.com/ljrseals-dev/Prompt-Playbook-Pro/pull/7) — draft  
-**Main baseline:** `82380c7d89f283fb1ee7222debc61ea59e07f8bb`  
+**Original main baseline:** `82380c7d89f283fb1ee7222debc61ea59e07f8bb`  
+**Current main after PR #4:** `6f604b3a0b08bff8602279cd6904e733f716e49d`  
 **Integration branch:** `lux/m3-lighting-intelligence-completion`
 
 ## Repository and CI ground truth
@@ -70,11 +71,17 @@ The run tested the implementation and tests at commit `bde27e79fd52cb60f594310fd
 - M2/M3 reproducible performance and memory benchmarks: NOT RUN.
 - Further independent numerical counterexamples for XYZ/CCT/Duv and spectral integration: NOT RUN.
 - Expanded end-to-end cinematography workflow coverage and report schema: IMPLEMENTED — NOT VERIFIED beyond the current integration tests.
-- Exact latest-head CI after documentation/evidence commits: NOT RUN at time this file was authored.
+- Exact branch-head CI run #100 / `52744749183` and PR run #101 / `52744753520`: SUCCESS, 91 tests per Python version. Merge/main CI run #102 / `52744844836`: SUCCESS, 91 tests on Python 3.8, 3.12 and 3.13.
 - Apple Cider orchestration: NOT RUN in this execution environment; implementation and GitHub operations were performed directly. Do not attribute these commits to Apple Cider agents.
-- Human acceptance: NOT RUN.
-- PR #4 merge/release: intentionally not performed.
+- PR #4 was merged by `ljrseals-dev` at 2026-12-30T11:56:04Z as `6f604b3a0b08bff8602279cd6904e733f716e49d`; this execution did not invoke a merge operation.
+- Full M3 scientific acceptance remains open because authoritative reference comparison, performance evidence and independent falsification remain outstanding.
 
 ## Acceptance status
 
 The measured gel, fixture, flicker, camera timing, integrated recommendation and CLI implementation slice is **VERIFIED** by CI run #91 on all three configured Python versions. Full Lux M3 acceptance remains open. Performance, authoritative reference comparison, independent falsification, exact latest-head CI and human acceptance are outstanding.
+
+## Post-merge status — 2026-12-30
+
+PR #4 was merged by the repository owner at 2026-12-30T11:56:04Z. The resulting main SHA is `6f604b3a0b08bff8602279cd6904e733f716e49d`. GitHub Actions main push run #102 / `52744844836` completed successfully on Python 3.8, 3.12 and 3.13; each job reports 91 tests passed.
+
+The merged implementation is now part of main. Remaining M3 acceptance gates are authoritative CIE dataset provenance/comparison, independent scientific falsification, reproducible M2/M3 performance and memory benchmarks, and broader real-measurement end-to-end validation.

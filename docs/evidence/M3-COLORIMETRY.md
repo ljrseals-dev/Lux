@@ -60,6 +60,15 @@
 
 - PR #3 is **MERGED**, merge commit `82380c7d89f283fb1ee7222debc61ea59e07f8bb`.
 - Main push CI run #39 / `52740510695`: SUCCESS on Python 3.8, 3.12 and 3.13.
-- Full lighting-intelligence completion is continuing in PR #4: https://github.com/ljrseals-dev/Lux/pull/4.
+- The follow-on lighting-intelligence PR #4 was merged as `6f604b3a0b08bff8602279cd6904e733f716e49d`: https://github.com/ljrseals-dev/Lux/pull/4.
 - The follow-on branch adds measured gel transmission, provenance-aware fixture records, sampling adequacy, camera timing, integrated lighting recommendations and CLI workflows. See `docs/evidence/M3-COMPLETION-IMPLEMENTATION.md` for exact commits and current CI evidence.
 - Authoritative CIE table comparison, performance benchmarks and independent scientific falsification remain outstanding unless separately evidenced.
+
+
+## PR #4 merge addendum — 2026-12-30
+
+- PR #4 merged by `ljrseals-dev` at 2026-12-30T11:56:04Z.
+- Resulting main SHA: `6f604b3a0b08bff8602279cd6904e733f716e49d`.
+- Main CI run #102 / `52744844836`: SUCCESS, 91 tests on Python 3.8, 3.12 and 3.13.
+- The merged code includes measured gel transmission, fixture records/comparison, flicker sampling assessment, camera timing estimates, integrated lighting recommendations and CLI workflows.
+- This does not close remaining scientific acceptance gates: authoritative CIE reference comparison, independent falsification and reproducible performance benchmarks remain outstanding.
