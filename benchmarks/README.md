@@ -1,0 +1,25 @@
+# Lux M2/M3 benchmark procedure
+
+The workflow compares the M2 merge baseline `148b2ec9b13b313766d4d11fcf7466f0a64eb91e` with the candidate source on the same Ubuntu 22.04 runner and Python 3.12 interpreter.
+
+It records:
+- Import startup median.
+- CMF evaluation.
+- XYZ integration.
+- CCT/Duv.
+- Full analysis.
+- Flicker metrics.
+- Measured gel filtering where implemented.
+- Fixture comparison where implemented.
+- Peak resident memory where available.
+
+The runner performs one warm-up per operation, repeats each measurement seven times and records median milliseconds per call, individual repeat measurements, Python/platform/CPU metadata and the exact source roots. The JSON files are uploaded as the `lux-m2-m3-benchmark-results` workflow artifact.
+
+Run locally:
+
+```sh
+python benchmarks/measure.py --source-root /path/to/lux-checkout --output results.json
+python benchmarks/compare.py --baseline m2.json --candidate candidate.json --output comparison.json
+```
+
+Benchmark outputs are environment-specific. A speedup ratio is not a universal performance claim. The M2 baseline and candidate must use the same runner and Python version for a meaningful comparison. Missing features are reported as NOT IMPLEMENTED, not zero-time operations.
