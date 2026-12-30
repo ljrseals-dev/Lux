@@ -1,32 +1,55 @@
-# LUX M3: Scientific Colorimetry and Reference Conformance (draft PR text)
-- Base: uploaded Lux-main.zip, SHA-256 aadcab90fcb3fc7d2890159eef45cfe4c1ea4aa6deb0f6eeb76d8261d01887b8.
-  Stated M2 merge SHA 148b2ec9b13b313766d4d11fcf7466f0a64eb91e: NOT VERIFIED (ZIP has no git history).
-- Branch, head SHA, PR, CI run IDs: NOT RUN. Python 3.8 and 3.13: NOT RUN.
-- Independent falsification review: NOT RUN.
-- CIE table comparison: BLOCKED (tool: tools/compare_cmf.py).
-## Before
-```
-worst CCT rel error 0.5006% at 12200 K
-1000 -> None
-5600 -> 5626.789013766614
-20000 -> None
-10 nm dx -0.00006 dy -0.00005 score 97.87
-20 nm dx -0.00047 dy -0.00029 score 96.89
-A 0.4463814169099785 0.4084854412556865
-E 0.33306509416559377 0.3335523682850802
-```
-## After
-```
-worst CCT rel error 0.0000% at 4200 K
-1000 -> 1000.000002101628
-5600 -> 5599.99984294069
-20000 -> 20000.0
-10 nm dx 0.00001 dy 0.00001 score 100.00
-20 nm dx 0.00006 dy 0.00005 score 99.99
-A 0.44638322912001754 0.40848708434161396
-E 0.33305730615115603 0.33354476309365516
-```
-## Compatibility
-Signatures unchanged. CCT, Duv and score values shift. Exact 1000 and 20000 K now return a CCT.
-match_score() now raises ValueError without 400-700 nm coverage. Import and analysis are slower.
-The narrow-band width heuristic in engine.py is still sample-count based (not changed here).
+# LUX M3: Colorimetry Engineering Evidence
+
+## Repository baseline
+
+- Repository: `ljrseals-dev/Lux`.
+- Initial main SHA: `0c93833e94fe37dd195b9059bc32b83df23ad097` — **VERIFIED** as the newest commit returned by repository-scoped commit search and as one commit ahead of the M2 merge commit.
+- M2 merge SHA: `148b2ec9b13b313766d4d11fcf7466f0a64eb91e` — **VERIFIED**; commit exists and is the comparison base.
+- Main-to-M2 comparison: main was one commit ahead, zero behind, at initial inspection.
+- M2 baseline CI: run #15 / `52736062997`, **VERIFIED SUCCESS** for Python 3.8, 3.12 and 3.13. The inspected Python 3.8 job log reports 34 tests passed.
+- M2 baseline functionality is treated as a compatibility contract; no API replacement is intended.
+
+## M3 branch and implementation
+
+- Branch: `lux/m3-complete-colorimetry-engineering`.
+- Base SHA: `0c93833e94fe37dd195b9059bc32b83df23ad097`.
+- Latest known implementation commit when this evidence was written: `123bfde0c5a514435136e8cd8b7b159677fe87f6`.
+- PR: not yet created at time of this evidence update.
+- Implemented: revised CIE 1960 signed perpendicular Duv using a finite-difference Planckian-locus tangent; visible-band-only peak normalization in the proprietary match score; weak-spectrum lifting while preserving M2 rejection of extreme absolute values; improved Planck constant and numeric guards; strict reference CSV validation; CSV comparison metadata and SHA-256 reporting; additional regression tests; science, API, user and limitations documentation.
+- Existing public function signatures are intended to remain unchanged.
+
+## Verification results
+
+### M2 baseline
+- CI run #15 / `52736062997`: **VERIFIED SUCCESS** on Python 3.8, 3.12 and 3.13.
+- Inspected Python 3.8 log: 34 tests passed.
+
+### M3 candidate run
+- CI run #21 / `52737212612`: **FAILED** on Python 3.8, 3.12 and 3.13.
+- The run executed 47 tests in the inspected Python 3.12 job; 46 passed and one existing M2 regression failed.
+- Failure: `test_contracts.Contracts.test_bad_spectra_never_green[huge]`. The first M3 scaling implementation normalized an extreme finite input and changed the expected M2 fail-closed result from RED/invalid to GREEN/valid.
+- Corrective change: the latest known branch commit restores weak-only scaling and deliberately retains very large absolute inputs so M2 overflow rejection remains in force.
+- Corrective change verification: **NOT RUN** at time of writing. The fix must be re-executed by CI before acceptance.
+
+## Scientific provenance
+
+- CMF method: Wyman, Sloan and Shirley (2013) analytic approximation to CIE 1931 2-degree functions.
+- Official CIE tabulated dataset included: **NO**.
+- Authoritative external CMF comparison: **NOT RUN**; no traceable, license-reviewed reference CSV was supplied.
+- Secondary published checks: Illuminant A and equal-energy chromaticity values; these are not full CMF ordinate validation.
+- Synthetic tests: blackbody round trips, shaped spectra, monochromatic spectra, scale tests and synthetic CSV cases. These are self-consistency tests, not external scientific validation.
+- Reference source-file hash, official dataset version, sampling interval, licensing and maximum table error: **INSUFFICIENT EVIDENCE** until a permitted reference dataset is supplied and compared.
+
+## Not yet verified
+
+- Corrective M3 CI run after the weak-only scaling fix: **NOT RUN**.
+- Performance comparison against M2, including import time, CMF evaluation, XYZ integration, CCT/Duv and repeated analysis: **NOT RUN**.
+- Memory benchmark: **NOT RUN**.
+- Independent falsification by a reviewer who did not implement the changes: **NOT RUN**.
+- Python 3.8/3.12/3.13 M3 acceptance: **FAILED** on run #21; corrective rerun pending.
+- External authoritative CIE reference comparison: **BLOCKED** pending a traceable, permitted CSV.
+- Full fixture spectral-transmission, measured gel filtering, camera compatibility and expanded lighting-intelligence scope: **INSUFFICIENT EVIDENCE**; existing project functions remain heuristic and limited as documented.
+
+## Acceptance state
+
+**IMPLEMENTED — NOT VERIFIED** for the M3 changes described above. The prior M3 CI attempt is **FAILED** and its regression fix is pending a new CI execution. Do not merge. Human acceptance, independent scientific review, complete performance evidence and reference-data provenance remain required.
