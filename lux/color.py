@@ -280,9 +280,9 @@ def match_score(spec, cct):
     """Return a proprietary 8-band SPD-shape similarity score (0-100).
 
     Each band is integrated over the scored 400-700 nm region using the
-    piecewise-linear SPD between source samples. The eight band areas are
-    normalized by their total. This is not CRI, TLCI, TM-30, or a standardized
-    color-rendering index.
+    piecewise-linear SPD between source samples. Power is normalized by the
+    peak within that region before integration. This is not CRI, TLCI, TM-30,
+    or a standardized color-rendering index.
     """
     spec = validate.spectrum(spec)
     validate.kelvin(cct, "CCT")
@@ -290,26 +290,40 @@ def match_score(spec, cct):
     def bands(samples):
         if samples[0][0] > 400.0 or samples[-1][0] < 700.0:
             raise ValueError("match score needs coverage of 400-700 nm")
+
+        def visible_segments():
+            for (left_w, left_p), (right_w, right_p) in zip(samples, samples[1:]):
+                lo = max(left_w, 400.0)
+                hi = min(right_w, 700.0)
+                if hi <= lo:
+                    continue
+                gap = right_w - left_w
+                if gap > 2000.0:
+                    raise ValueError("wavelength gap too large")
+                cursor = lo
+                while cursor < hi:
+                    band = min(7, int((cursor - 400.0) / 37.5))
+                    boundary = 400.0 + (band + 1) * 37.5
+                    stop = min(hi, boundary)
+                    left_fraction = (cursor - left_w) / gap
+                    right_fraction = (stop - left_w) / gap
+                    power_left = left_p + (right_p - left_p) * left_fraction
+                    power_right = left_p + (right_p - left_p) * right_fraction
+                    yield band, stop - cursor, power_left, power_right
+                    cursor = stop
+
+        segments = list(visible_segments())
+        peak = max(
+            max(power_left, power_right)
+            for _, _, power_left, power_right in segments
+        ) if segments else 0.0
+        if peak <= 0.0:
+            raise ValueError("no energy between 400 and 700 nm")
         result = [0.0] * 8
-        for (left_w, left_p), (right_w, right_p) in zip(samples, samples[1:]):
-            lo = max(left_w, 400.0)
-            hi = min(right_w, 700.0)
-            if hi <= lo:
-                continue
-            gap = right_w - left_w
-            if gap > 2000.0:
-                raise ValueError("wavelength gap too large")
-            cursor = lo
-            while cursor < hi:
-                band = min(7, int((cursor - 400.0) / 37.5))
-                boundary = 400.0 + (band + 1) * 37.5
-                stop = min(hi, boundary)
-                left_fraction = (cursor - left_w) / gap
-                right_fraction = (stop - left_w) / gap
-                power_left = left_p + (right_p - left_p) * left_fraction
-                power_right = left_p + (right_p - left_p) * right_fraction
-                result[band] += (power_left + power_right) * (stop - cursor) / 2.0
-                cursor = stop
+        for band, width, power_left, power_right in segments:
+            result[band] += (
+                (power_left / peak) + (power_right / peak)
+            ) * width / 2.0
         total = sum(result)
         if total <= 0.0 or not math.isfinite(total):
             raise ValueError("spectral match normalization failed")
