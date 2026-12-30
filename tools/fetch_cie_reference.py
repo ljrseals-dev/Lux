@@ -77,6 +77,22 @@ def main(argv=None):
     try:
         metadata_raw = _download(METADATA_URL, MAX_METADATA_BYTES)
         metadata = json.loads(metadata_raw.decode("utf-8"))
+        if metadata.get("identifier", {}).get("identifier") != "10.25039/CIE.DS.xvudnb9b":
+            raise ValueError("publisher metadata DOI did not match the CIE dataset")
+        if metadata.get("publicationYear") != "2019":
+            raise ValueError("publisher metadata publication year changed")
+        descriptions = metadata.get("descriptions", [])
+        if not any(
+            "360 nm to 830 nm" in item.get("description", "")
+            and "wavelength increment: 1 nm" in item.get("description", "")
+            for item in descriptions
+        ):
+            raise ValueError("publisher metadata wavelength range or interval changed")
+        datatable = metadata.get("datatableInfo", {})
+        if datatable.get("interpolationMethod") != "linear":
+            raise ValueError("publisher interpolation metadata changed")
+        if datatable.get("extrapolationMethod") != "zero":
+            raise ValueError("publisher extrapolation metadata changed")
         rights = metadata.get("rightsList", [])
         if not any(
             item.get("rightsIdentifier") == "CC BY-SA 4.0"
@@ -101,10 +117,19 @@ def main(argv=None):
         parent = os.path.dirname(os.path.abspath(args.output))
         if not os.path.isdir(parent):
             raise ValueError("output directory does not exist")
-        with open(args.output, "wb") as target:
-            target.write(raw)
-        with open(metadata_path, "wb") as target:
-            target.write(metadata_raw)
+        csv_temporary = args.output + ".tmp"
+        metadata_temporary = metadata_path + ".tmp"
+        try:
+            with open(csv_temporary, "wb") as target:
+                target.write(raw)
+            with open(metadata_temporary, "wb") as target:
+                target.write(metadata_raw)
+            os.replace(csv_temporary, args.output)
+            os.replace(metadata_temporary, metadata_path)
+        finally:
+            for temporary in (csv_temporary, metadata_temporary):
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
 
     except (OSError, UnicodeError, ValueError, csv.Error, TimeoutError) as error:
         print("fetch_cie_reference: {}".format(error), file=sys.stderr)
