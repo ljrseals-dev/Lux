@@ -37,3 +37,5 @@ The current Planckian refinement uses a bounded 16-iteration golden-section sear
 
 
 The spectral similarity score now integrates piecewise-linear SPD area directly into the eight 400–700 nm bands, splitting intervals at band boundaries. This is mathematically equivalent to integrating the linear SPD over each band and avoids oversampling every interval into 1 nm midpoint bins. The score remains proprietary and is not a standardized rendering metric.
+
+The direct band integrator retains the existing maximum spectral-gap validation and rejects gaps greater than 2000 nm, preserving the prior API failure contract.
