@@ -1,0 +1,51 @@
+name: m3-benchmark
+
+on:
+  push:
+    branches: [lux/m3-performance-falsification-004]
+    paths:
+      - "benchmarks/**"
+      - ".github/workflows/m3-benchmark.yml"
+  pull_request:
+    paths:
+      - "benchmarks/**"
+      - ".github/workflows/m3-benchmark.yml"
+
+jobs:
+  compare-m2-candidate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 148b2ec9b13b313766d4d11fcf7466f0a64eb91e
+          path: baseline-m2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Create benchmark artifact directory
+        run: mkdir -p artifacts
+      - name: Benchmark M2 baseline
+        run: |
+          python candidate/benchmarks/measure.py \
+            --source-root "$GITHUB_WORKSPACE/baseline-m2" \
+            --output artifacts/m2-baseline.json
+      - name: Benchmark candidate
+        run: |
+          python candidate/benchmarks/measure.py \
+            --source-root "$GITHUB_WORKSPACE/candidate" \
+            --output artifacts/candidate.json
+      - name: Compare results
+        run: |
+          python candidate/benchmarks/compare.py \
+            --baseline artifacts/m2-baseline.json \
+            --candidate artifacts/candidate.json \
+            --output artifacts/comparison.json
+          cat artifacts/comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lux-m2-m3-benchmark-results
+          path: artifacts/
+          if-no-files-found: error
