@@ -203,7 +203,7 @@ def _nearest(point):
     def distance(log_temperature):
         return math.dist(point, _planck_uv(math.exp(log_temperature)))
 
-    for _ in range(16):
+    for _ in range(24):
         left = hi - golden * (hi - lo)
         right = lo + golden * (hi - lo)
         if distance(left) < distance(right):
