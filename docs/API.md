@@ -102,3 +102,21 @@ JSON for analysis operations and writes errors to standard error.
 - `lux fixture-compare fixture-a.json fixture-b.json`
 - `lux camera samples.csv --sample-rate HZ --frame-rate FPS (--shutter-angle DEG | --shutter-time SECONDS) [--max-frequency HZ]`
 - `lux flicker samples.csv --rate HZ [--max-frequency HZ] [--shutter SECONDS]`
+
+
+## `lux.analysis` and `lux.lighting`
+
+- `analysis.analyze_fixture(record)` returns available fixture metadata, explicit field-basis tags and calculated spectral XYZ/chromaticity/CCT/Duv where an SPD exists.
+- `lighting.compare_pair(key_fixture, fill_fixture, target_cct_kelvin=None, camera_assessment=None, key_gel_profiles=None, fill_gel_profiles=None)` integrates fixture analysis, key/fill comparison, optional measured gel corrections, optional camera timing and recommendations.
+
+## `lux.recommendations`
+
+- `recommendations.generate(comparison, target_cct_kelvin=None, camera_assessment=None)` returns conservative recommendations, evidence basis, confidence, evidence, limitations and unknown items.
+- Every recommendation basis is one of `MEASURED`, `CALCULATED`, `HEURISTIC` or `UNKNOWN`. Threshold-based advice is HEURISTIC. Unknown inputs remain listed rather than inferred.
+
+## Integrated CLI
+
+- `lux lighting key.json fill.json --target-cct 5600`
+- Optional repeated `--key-gel path.csv` and `--fill-gel path.csv` apply measured profiles to fixture SPDs.
+- Optional `--camera-samples samples.csv --sample-rate HZ --frame-rate FPS` plus exactly one of `--shutter-angle DEG` or `--shutter-time SECONDS` includes camera timing assessment.
+- `--max-frequency HZ` declares the upper modulation-frequency bound for sampling adequacy.
