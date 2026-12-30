@@ -31,7 +31,7 @@ class CieReferenceFetcherTests(unittest.TestCase):
         for wavelength in range(360, 831):
             rows.append("{},0.1,0.2,0.3".format(wavelength))
         with self.assertRaisesRegex(ValueError, "sample row 120"):
-            _validate_publisher_values(("\\n".join(rows) + "\\n").encode("utf-8"))
+            _validate_publisher_values(("\n".join(rows) + "\n").encode("utf-8"))
 
     def test_publisher_column_sums_are_checked(self):
         rows = ["lambda,x_bar,y_bar,z_bar"]
@@ -41,7 +41,7 @@ class CieReferenceFetcherTests(unittest.TestCase):
             else:
                 rows.append("{},0.1,0.2,0.3".format(wavelength))
         with self.assertRaisesRegex(ValueError, "column sums"):
-            _validate_publisher_values(("\\n".join(rows) + "\\n").encode("utf-8"))
+            _validate_publisher_values(("\n".join(rows) + "\n").encode("utf-8"))
 
     def test_rejects_negative_cmf_values(self):
         rows = self.make_csv().decode("utf-8").replace("400,0.1", "400,-0.1")
