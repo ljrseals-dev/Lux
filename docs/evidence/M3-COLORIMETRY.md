@@ -13,8 +13,9 @@
 
 - Branch: `lux/m3-complete-colorimetry-engineering`.
 - Base SHA: `0c93833e94fe37dd195b9059bc32b83df23ad097`.
-- Latest implementation commit before this evidence refresh: `a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7`.
-- PR: not yet created at time of this evidence update.
+- Latest source-code commit tested by CI: `a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7`.
+- Latest PR head: `5170b634960471992eda997c4f00d5e27d0ff4e8` (the only change after the tested source-code commit is this evidence-document refresh).
+- PR #3: https://github.com/ljrseals-dev/Lux/pull/3 — open, draft, not merged.
 - Implemented: revised CIE 1960 signed perpendicular Duv using a finite-difference Planckian-locus tangent; visible-band-only peak normalization in the proprietary match score; weak-spectrum lifting while preserving M2 rejection of extreme absolute values; improved Planck constant and numeric guards; strict reference CSV validation; CSV comparison metadata and SHA-256 reporting; additional regression tests; science, API, user and limitations documentation.
 - Existing public function signatures are intended to remain unchanged.
 
@@ -42,7 +43,7 @@
 
 ## Not yet verified
 
-- Corrective M3 CI run after the weak-only scaling fix: **VERIFIED SUCCESS**, run #31 / `52737585142`, all three Python matrix jobs; 47 tests passed per inspected job.
+- Corrective M3 CI run after the weak-only scaling fix: **VERIFIED SUCCESS**, run #31 / `52737585142`, all three Python matrix jobs. Each job completed package installation and unittest discovery successfully; the inspected Python 3.8 and 3.12 logs each report 47 tests passed. The tested source-code tree is `a63cf0dfa8c27dd55abfbb7416f0ae3152a8c8b7`; the only subsequent commit before current PR head `5170b634960471992eda997c4f00d5e27d0ff4e8` changes this evidence document.
 - Performance comparison against M2, including import time, CMF evaluation, XYZ integration, CCT/Duv and repeated analysis: **NOT RUN**.
 - Memory benchmark: **NOT RUN**.
 - Independent falsification by a reviewer who did not implement the changes: **NOT RUN**.
@@ -52,4 +53,4 @@
 
 ## Acceptance state
 
-**IMPLEMENTED — VERIFIED** for the M3 colorimetry/CSV slice described above by CI run #31. The earlier M3 attempt #21 was **FAILED** due to an identified M2 regression; the corrected implementation now passes the existing matrix. This is not full M3 completion. Do not merge. Human acceptance, independent scientific review, performance evidence, authoritative reference-data comparison and the remaining lighting-intelligence scope remain required.
+**IMPLEMENTED — VERIFIED** for the M3 colorimetry/CSV source-code slice described above by CI run #31. The earlier M3 attempt #21 was **FAILED** due to an identified M2 regression; the corrected implementation now passes the existing matrix. PR #3 remains open and draft. This is not full M3 completion. Do not merge. Human acceptance, independent scientific review, performance evidence, authoritative reference-data comparison and the remaining lighting-intelligence scope remain required.
