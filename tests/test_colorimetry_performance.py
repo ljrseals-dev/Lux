@@ -33,3 +33,10 @@ class IntegrationWeightRegression(unittest.TestCase):
         ]
         self.assert_cached_matches_midpoint_reference(first)
         self.assert_cached_matches_midpoint_reference(second)
+
+    def test_fast_planckian_locus_matches_public_xyz_path(self):
+        for temperature in (1000, 2000, 2856, 3200, 5600, 6500, 10000, 20000):
+            expected = color.uv(color.planck(temperature))
+            actual = color._planck_uv(float(temperature))
+            self.assertAlmostEqual(actual[0], expected[0], places=12)
+            self.assertAlmostEqual(actual[1], expected[1], places=12)
